@@ -1,0 +1,50 @@
+---
+title: 'Tori: Switching AI Coding Accounts Without Leaving the Terminal'
+description: 'How I built a cross-platform Go CLI and Bubble Tea TUI to switch Claude Code, Codex CLI, and Antigravity accounts with encrypted storage and live quota bars.'
+pubDate: 2026-12-08
+readingTime: '3 min read'
+tags: ['Go', 'CLI', 'TUI', 'Developer Tools']
+draft: false
+---
+
+If you use AI coding CLIs every day—Claude Code, Codex CLI, Antigravity—and juggle more than one account (work, personal, or a backup when you hit a rate limit), switching accounts is constant friction. You log out, bounce through a browser OAuth flow, and repeat a few hours later—usually without knowing which account even has quota left until you hit a wall.
+
+I built **Tori** in Go to turn that into a single keypress in the terminal, across Linux, macOS, and Windows.
+
+## No proxy, no background daemon
+
+My first constraint was that Tori should never sit in the middle of API traffic. A proxy or daemon adds failure modes and breaks when upstream CLIs change.
+
+Instead, Tori runs only when invoked. It saves each tool's native login—credential files or OS keyring entries—and swaps them back in atomically when you pick an account. Once swapped, Tori exits and your CLI talks directly to its provider.
+
+```mermaid
+flowchart LR
+    Vault["Encrypted vault (~/.tori, AES-256-GCM)"] --> Keyring["OS Keyring (32-byte key)"]
+    Vault --> Swap["Atomic swap on demand"]
+    Swap --> Claude["Claude Code"]
+    Swap --> Codex["Codex CLI"]
+    Swap --> Agy["Antigravity (agy + T3 Code)"]
+```
+
+Saved logins are encrypted at rest with **AES-256-GCM** using a 32-byte key stored in the native OS keyring (macOS Keychain, Windows Credential Manager, or Linux Secret Service). Over SSH or in containers without a keyring, Tori falls back explicitly to a `0600` key file and never silently downgrades a keyring-backed vault.
+
+## Live quota and pace at a glance
+
+In the interactive **Bubble Tea** picker (full keyboard and mouse support), each account row shows remaining 5-hour and 7-day quota bars with a pace line (`│`) marking time left until reset. Fill past the line means quota to spare; fill behind it means you are burning faster than the window resets.
+
+To keep it fast and resilient:
+
+- readings cache locally for 3 minutes, with deduplicated, rate-limited refreshes
+- HTTP `429` and transient errors back off automatically while preserving the last known reading
+- usage meters can be disabled per tool (`tori usage off`) for zero network requests
+- layouts adapt to terminal width (`100+` cols side-by-side, `42–99` cols compact), and every command supports `--json` for scripting
+
+## Where the real work was
+
+Copying and encrypting a login is straightforward; cross-platform OS and tool edge cases are where the real engineering lives.
+
+Windows Credential Manager caps entries at 2,560 bytes—enough for an API key, too small for a full Codex OAuth blob—so Tori routes file-backed vs keyring-backed auth per platform and login type. For Antigravity, one account can live across `agy` and multiple T3 Code instances, so Tori models them as separate targets with auto-detection and warns if a running app might overwrite a swapped login.
+
+Tori ships as a zero-dependency static Go binary for Linux, macOS, and Windows (x64/arm64) via GoReleaser, `go install`, and npm (`npx tori-switch`). It is a focused developer tool, currently at `v0.6.5`, built to be fast, safe, and boringly reliable.
+
+Check out the source and releases on [GitHub](https://github.com/Anurag-Raut/tori).

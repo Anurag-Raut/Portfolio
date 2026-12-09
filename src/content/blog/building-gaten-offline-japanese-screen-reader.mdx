@@ -1,0 +1,48 @@
+---
+title: 'Gaten: Building an Offline Japanese Screen Reader for Android'
+description: 'How I built an on-device Kotlin and Jetpack Compose app for system-wide Japanese OCR, dictionary lookup with deinflection, WaniKani reviews, and AnkiDroid export.'
+pubDate: 2026-12-04
+readingTime: '4 min read'
+tags: ['Kotlin', 'Android', 'OCR', 'Jetpack Compose']
+draft: false
+---
+
+Reading Japanese on a phone—in manga, games, or the browser—breaks down the moment you hit an unfamiliar word. Screenshotting into another app, hand-drawing kanji, or relying on cloud OCR kills your reading flow and stops working offline.
+
+I built **Gaten** in Kotlin and Jetpack Compose so you can fire a trigger anywhere on Android, tap or lasso text directly on screen, read the definition immediately, and send the word to Anki in one tap—all **100% on-device** with no account and no server.
+
+## The on-device reading pipeline
+
+```mermaid
+flowchart LR
+    Trigger["Bubble, tile, or hardware key"] --> Capture["AccessibilityService takeScreenshot()"]
+    Capture --> OCR["ML Kit index + optional PP-OCRv6"]
+    OCR --> Select["Tap line or lasso region"]
+    Select --> Dict["OCR repair + SQLite (JMdict/JMnedict)"]
+    Dict --> Study["AnkiDroid export / optional WaniKani"]
+```
+
+When triggered from a floating bubble, Quick Settings tile, or remapped hardware button, Gaten's `AccessibilityService` captures and freezes the current screen. Bundled **Google ML Kit** immediately indexes text lines with character-level hit boxes in the background—without cluttering the screen with bounding boxes—so only the text you tap or lasso gets highlighted.
+
+## Dual-engine OCR with graceful fallback
+
+ML Kit ships inside the app so Gaten works out of the box with no extra download. For stylized fonts and vertical manga text, users can also enable **PP-OCRv6 Medium**, delivered in the background via Google Play Asset Delivery.
+
+When PP-OCRv6 is active, ML Kit still provides instant hit-testing while PP-OCRv6 upgrades recognized lines in the background. If PP-OCRv6 fails, isn't downloaded yet, or exceeds a 2.5-second budget on a line, Gaten falls back seamlessly to ML Kit so lookups never stall. Before querying the dictionary, a lightweight repair pass also resolves common OCR confusions (`ー`/`一`, `カ`/`力`, `ロ`/`口`) whenever a fix produces a better dictionary match.
+
+## Offline dictionary, AnkiDroid, and WaniKani
+
+Lookups run against a bundled **SQLite** database built from **JMdict** and **JMnedict**, with Japanese verb/adjective deinflection and direct kanji, kana, and romaji search inside the app.
+
+To close the study loop:
+
+- **AnkiDroid:** One tap exports words through AnkiDroid's instant-add API with configurable decks, note types, field mapping, and duplicate detection.
+- **WaniKani (optional):** Connecting a personal token adds tappable kanji tiles under each lookup showing meanings, readings, radicals, and mnemonics—cached locally for offline reading—along with in-app lesson and review sessions.
+
+## Making a system overlay behave on Android
+
+Building a reliable system-wide overlay meant handling every lifecycle edge case Android throws at you. Gaten automatically drops pending captures and dismisses the overlay on screen off, device lock, incoming calls, firing alarms, power menus, display rotation, and foldable reshapes—while respecting `FLAG_SECURE` surfaces and keeping paused media paused.
+
+Built with Kotlin, Jetpack Compose, and AndroidX Navigation 3, Gaten is at `v0.6.2` and is what I use daily to read Japanese on my phone.
+
+You can browse the source on [GitHub](https://github.com/Anurag-Raut/Gaten).

@@ -1,0 +1,57 @@
+---
+title: 'ACOS: Running Android Apps for AI Agents Without Booting a VM'
+description: 'How I cut Android at /dev/binder in Rust to run 20 parallel Android app sessions in under 1 GiB of RAM instead of 64 GiB of QEMU emulators.'
+pubDate: 2026-12-06
+readingTime: '4 min read'
+tags: ['Rust', 'Linux', 'Android', 'Systems']
+draft: false
+---
+
+If you want an AI coding agent to test an Android app, the default option is a stock Android emulator. That works for one agent. It breaks down completely when you want 10 or 20 agents running in parallel.
+
+A stock emulator boots a full QEMU virtual machine with its own kernel, `init`, `system_server`, `SurfaceFlinger`, and virtual GPU—roughly **3.3 GiB of RAM** and **25 seconds** for a cold boot. Twenty parallel emulators would need **~64.5 GiB of RAM** and share almost nothing.
+
+I built **ACOS** in Rust to run real Android APKs (API 34, x86_64) directly on Linux for coding agents, cutting 20 parallel sessions down to **645–935 MiB** total—a **70×–102× reduction in memory**.
+
+## Making the cut at `/dev/binder`
+
+Rewriting Android's runtime from scratch is a trap; real apps rely on stock ART, `framework.jar`, Skia (`libhwui`), and native `.so` libraries. So ACOS keeps everything inside the app process unmodified stock AOSP, and replaces everything on the other side of `/dev/binder` with lightweight Rust services on the host.
+
+```mermaid
+flowchart TD
+    Host["Linux Host (shared AOSP pages + acos-netd + acos-webview)"]
+    Host --> S1["Session 1: bwrap + seccomp + Landlock"]
+    Host --> S2["Session N: bwrap + seccomp + Landlock"]
+    S1 --> App1["Stock ART + framework.jar + artshim.so"]
+    App1 <-->|"Unix socket (userspace /dev/binder)"| SC1["Rust Session Controller (~4.5 MiB)"]
+    S2 --> App2["Stock ART + framework.jar + artshim.so"]
+    App2 <-->|"Unix socket (userspace /dev/binder)"| SC2["Rust Session Controller (~4.5 MiB)"]
+```
+
+Each session runs inside an unprivileged `bwrap` sandbox (user/mount/pid/net namespaces, seccomp, Landlock). An `LD_PRELOAD` C shim (`artshim.so`) intercepts `open`, `ioctl`, and `mmap` on `/dev/binder` and forwards Binder calls over a Unix socket to a ~4.5 MiB Rust Session Controller (`acos-services` + `acos-wm`).
+
+## Sharing what shouldn't be duplicated
+
+To make 20+ sessions fit comfortably on one machine, ACOS separates per-session state from host-shared resources:
+
+- **Read-only AOSP pages (~190 MiB once):** `framework.jar`, boot images, fonts, and shared libraries live once in the Linux page cache and are `mmap`'d by every session with copy-on-write isolation.
+- **Networking (`acos-netd`, ~26 MiB once):** Each session gets its own `netns` and `veth` interface, multiplexed through a single `pasta` relay with netfilter rules blocking host loopback and private ranges.
+- **WebView (`acos-webview`, ~130–140 MiB lazy once):** One headless Chromium broker starts on demand and serves isolated `BrowserContext`s per session.
+- **23 opt-in modules (0 MiB when off):** Only core services run by default; permissions, notifications, audio, sensors, Bluetooth, network, and WebView attach only when needed.
+
+With optional Host Zygote warm-forking (~20–50 ms fork handoff), private RAM drops to **~23 MiB per session** (or ~37 MiB in exec mode).
+
+## Real concurrency bugs I had to solve
+
+Sharing host daemons across parallel sessions surfaces bugs you never hit in single-device tools:
+
+- **WebView frame capture crashes:** Page loads and JS run concurrently across `BrowserContext`s, but `chrome-headless-shell` crashes on simultaneous `IssueExternalBeginFrame` calls. I built a fair queue (`fair.rs`) with a 750 ms contention cap, coalesced pulls, and preemption for input frames—keeping fast views at **1–8 ms** even beside slow pages.
+- **Daemon lifetime across cgroups:** `setsid` does not move a shared daemon out of the session cgroup that spawned it, so tearing down one session can kill the shared WebView broker for everyone else. Moving it into its own transient systemd scope with a version-pinned handshake eliminated those crashes.
+
+## Built for agent loops
+
+ACOS ships with a CLI and a closed-schema MCP server (`acos_launch`, `acos_observe_tree`, `acos_tap`, `acos_text`, `acos_verify`) so agents can inspect structured UI trees, drive flows, and run YAML verification scenarios without scraping screenshots or waiting on VM boots.
+
+It is not meant to replace hardware-accelerated emulators for 3D games—it is built for fast, dense, reliable Android verification in agent and CI loops.
+
+You can explore the 29-crate workspace and benchmarks on [GitHub](https://github.com/Anurag-Raut/ACOS).
