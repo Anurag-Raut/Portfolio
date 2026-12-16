@@ -39,7 +39,7 @@ export const experience: ExperienceEntry[] = [
   {
     role: 'Full-Stack Developer',
     location: 'Remote',
-    period: '2024 – Present',
+    period: 'Aug 2023 – Present',
     points: [
       'Built and shipped core product features across React, React Native, and Node.js.',
       'Cut backend latency by up to 60% through performance optimization.',
