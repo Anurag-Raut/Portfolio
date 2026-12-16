@@ -37,13 +37,15 @@ type ExperienceEntry = {
 
 export const experience: ExperienceEntry[] = [
   {
-    role: 'Full-Stack Developer',
-    location: 'Remote',
+    role: 'Software Engineer (Founding Team)',
+    company: 'Fitmedik',
+    location: 'Remote · AI Healthcare SaaS',
     period: 'Aug 2023 – Present',
     points: [
-      'Built and shipped core product features across React, React Native, and Node.js.',
-      'Cut backend latency by up to 60% through performance optimization.',
-      'Designed a HIPAA-aligned system with security controls for sensitive healthcare data.',
+      'Built AIRA, a production AI assistant (LangGraph, Node.js, MongoDB) that senior-care staff use to log care notes, chart vitals, and generate clinical reports. Every database write is idempotent, so AI actions cannot duplicate or corrupt patient records.',
+      'Delivered automated 15-minute healthcare data syncs (PointClickCare, ALIS) with Redis rate limiting, policy search over documents (Pinecone RAG), and voice transcription (gRPC).',
+      'Owned product delivery across React, React Native, TypeScript, and Node.js, and cut API latency by up to 60% through query indexing, pagination, and Redis caching.',
+      'Implemented HIPAA-aligned security (multi-tenant data isolation, encrypted web and mobile authentication, PHI-safe AI guardrails) and automated deployments on Fly.io and Azure with Docker and GitHub Actions, backed by 541 automated Jest and Playwright test suites.',
     ],
   },
 ];
