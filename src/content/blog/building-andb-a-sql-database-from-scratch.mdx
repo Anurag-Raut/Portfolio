@@ -7,54 +7,61 @@ tags: ['C++', 'Databases', 'Systems']
 draft: false
 ---
 
-I built ANDB, a relational database system in C++, from scratch.
+I built ANDB, a relational database system, from scratch in C++.
 
-I did not build it because I wanted to create the next PostgreSQL. I built it because I wanted to understand how databases actually work. I had studied tables, normalization, transactions, and ACID properties in college, but I did not really know how a database could provide all those guarantees.
+I did not want to create the next PostgreSQL. I wanted to learn how databases work. In college, I studied tables, normalization, transactions, and ACID properties. But I did not know how a database gives all those guarantees.
 
-We use databases every day without thinking much about what happens underneath. We send a SQL query and get a result. We commit a transaction and expect the data to be safe. We create an index and expect reads to become faster.
+We use databases every day. We rarely think about what happens inside them. We send a SQL query and get a result. We commit a transaction and expect the data to be safe. We create an index and expect faster reads.
 
-But why do these things exist? What problem does an index solve? Why can’t we keep everything in a file? What does it mean for data to be persisted, and what happens when a transaction fails halfway through?
+But why do these things exist? What problem does an index solve? Why can we not keep everything in a file? What does it mean to persist data? What happens when a transaction fails halfway?
 
-I like asking those questions about the systems I use. One of the best ways I know to improve at software engineering is to stop using an abstraction for a moment and try to build it yourself. ANDB was my attempt to do that.
+I like to ask these questions about the systems that I use. One of the best ways to improve as a software engineer is to build an abstraction yourself. ANDB was my attempt to do this.
 
 ## Starting with a file
 
-The first version of ANDB was very simple. A table was a file. When I inserted a row, I converted the values into a string and appended them. A row containing a name, email, phone number, and address could simply become a line in that file.
+The first version of ANDB was very simple. A table was a file. To insert a row, I converted the values to a string and appended the string to the file. A row with a name, email, phone number, and address became one line in the file.
 
-To find a row, I scanned from the beginning until I found what I was looking for. It worked, but a lookup meant checking records one by one. Deletion had another problem: removing something from the middle of a file does not make the space disappear. I could leave the gap and reuse it later, or rewrite the remaining data to close it.
+To find a row, I scanned the file from the start. This worked, but a lookup checked the records one by one. Deletion was also a problem. If you remove data from the middle of a file, the space does not disappear. I could leave the gap and reuse it later. Or I could rewrite the remaining data to close the gap.
 
 That was my first important lesson:
 
 > Writing data to a file is easy. Managing that data efficiently is a different problem.
 
-That pushed me to learn how databases organize data on disk.
+This lesson made me study how databases organize data on disk.
 
 ## Learning about pages and indexes
 
-A database does not normally think of disk storage as individual rows or bytes. It works with fixed-size chunks called pages. If the data I need lives inside a page, the database reads that page and works with the data from there.
+A database does not see disk storage as single rows or bytes. It works with fixed-size chunks that are called pages. When the data that it needs is in a page, the database reads the page and uses the data from it.
 
-Once data is grouped into pages, we need a way to find the right page without scanning everything. A sequential file has no useful search structure, so finding one record among a thousand may require checking all thousand.
+After the data is in pages, the database needs a way to find the correct page. It must not scan everything. A sequential file has no useful search structure. To find one record among a thousand, you can need to check all thousand.
 
-That led me to B+ trees. A binary search tree reduces the search space by comparing a value and choosing one side. A B+ tree takes that idea further for storage systems: each node can hold many ordered values, the tree stays balanced, and the leaf nodes can be linked for range scans.
+This led me to B+ trees. A binary search tree reduces the search space. It compares a value and chooses one side. A B+ tree extends this idea for storage systems. Each node holds many ordered values. The tree stays balanced. The leaf nodes link together for range scans.
 
-ANDB stores its B+ tree nodes on disk in fixed-size pages. The page size is 4,000 bytes. The index stores keys and references to the physical locations of rows rather than storing the full rows itself.
+ANDB stores its B+ tree nodes on disk in fixed-size pages. The page size is 4,000 bytes. The index stores keys and references to the physical locations of rows. It does not store the full rows.
 
-## The B+ tree was not as simple as the textbook
+## The B+ tree was harder than the textbook
 
-Most examples describe B+ tree nodes using a fixed number of keys. ANDB could not work that way because keys can have different lengths. Ten short keys and ten long keys do not take the same amount of space.
+Most examples describe B+ tree nodes with a fixed number of keys. ANDB cannot do this, because keys can have different lengths. Ten short keys and ten long keys use different amounts of space.
 
-ANDB therefore tracks node size in bytes. When a node exceeds 4,000 bytes, it has to split. That means creating a new page, updating the parent, keeping child pointers correct, and updating leaf sibling pointers. If the parent becomes too large, the split moves upward. A root split can change the structure of the tree itself.
+For this reason, ANDB tracks the node size in bytes. When a node is larger than 4,000 bytes, it must split. The split has these steps:
 
-This was difficult because the tree existed in two forms at once:
+1. Create a new page.
+2. Update the parent.
+3. Keep the child pointers correct.
+4. Update the leaf sibling pointers.
+
+If the parent becomes too large, the split moves up. A root split changes the structure of the tree.
+
+This was difficult because the tree existed in two forms at the same time:
 
 - the logical tree in memory
 - the physical representation of that tree on disk
 
-Every change had to keep both consistent. That was much deeper than simply understanding the B+ tree algorithm.
+Every change had to keep both forms consistent. This was much harder than the B+ tree algorithm alone.
 
 ## Then I needed a way to use it
 
-At first, I tested ANDB through C++ functions. That helped while building the storage layer, but I wanted a user-facing interface, so SQL was the obvious choice:
+At first, I tested ANDB with C++ functions. This helped while I built the storage layer. But I wanted a user-facing interface. SQL was the obvious choice:
 
 ```sql
 CREATE TABLE users (...);
@@ -67,11 +74,11 @@ COMMIT;
 ROLLBACK;
 ```
 
-ANDB’s parser uses a tokenizer and a recursive-descent parser to turn SQL into executable statements. This part was familiar because I had already built GoJS, a small programming language that taught me about tokenization, parsers, and abstract syntax trees. The harder problem was connecting the SQL layer to everything underneath it.
+The ANDB parser uses a tokenizer and a recursive-descent parser. It turns SQL into executable statements. This part was familiar. I had already built GoJS, a small programming language. GoJS taught me about tokenization, parsers, and abstract syntax trees. The harder problem was to connect the SQL layer to all the layers below it.
 
-## What actually happens when you run `INSERT`?
+## What happens when you run `INSERT`?
 
-The architecture became fairly clear:
+The architecture became clear:
 
 ```mermaid
 flowchart TD
@@ -85,23 +92,31 @@ flowchart TD
     Storage --> Disk["Disk"]
 ```
 
-The CLI sends the raw query to a background daemon through a Unix domain socket. The daemon creates a thread for the client and passes the query to the interpreter. From there it goes through tokenization, parsing, statement execution, the transaction layer, the table layer, page storage, and finally the B+ tree.
+The CLI sends the raw query to a background daemon through a Unix domain socket. The daemon creates a thread for the client. It sends the query to the interpreter. The query then goes through these layers:
 
-Suppose I run:
+1. tokenization
+2. parsing
+3. statement execution
+4. the transaction layer
+5. the table layer
+6. page storage
+7. the B+ tree
+
+For example, run this query:
 
 ```sql
 INSERT INTO users VALUES ("alice", 25);
 ```
 
-The interpreter tokenizes the query and creates an `InsertStatement`. If it is not part of an explicit transaction, ANDB creates a transaction for the statement and commits it automatically. If I use `BEGIN`, multiple statements can share one transaction.
+The interpreter tokenizes the query and creates an `InsertStatement`. If the statement is not in an explicit transaction, ANDB creates a transaction for it. ANDB commits this transaction automatically. If you use `BEGIN`, many statements can share one transaction.
 
-The transaction gets an ID. The table checks the values and primary key, serializes the row, and asks the storage layer to place it into a 4,000-byte page. The row gets an insert transaction ID, `t_ins`, and a delete transaction ID, `t_del`. The storage layer might return:
+The transaction gets an ID. The table checks the values and the primary key. It serializes the row. Then it asks the storage layer to put the row in a 4,000-byte page. The row gets an insert transaction ID (`t_ins`) and a delete transaction ID (`t_del`). The storage layer can return this:
 
 ```text
 alice → page 3, block 1
 ```
 
-The B+ tree stores that reference while the actual row stays in the data file:
+The B+ tree stores this reference. The row stays in the data file:
 
 ```mermaid
 flowchart LR
@@ -111,15 +126,15 @@ flowchart LR
     Page --> Row["Row values + t_ins + t_del"]
 ```
 
-This helped me understand that an index does not have to contain the data itself. It can contain a way to find the data.
+This showed me that an index does not need to contain the data. It can contain a way to find the data.
 
 ## Transactions changed how I thought about databases
 
-I knew that a transaction could group several operations and then commit or roll back. Implementing one showed me that it is much more than a wrapper around SQL statements. It affects the interpreter, storage, row format, indexes, visibility rules, transaction state, and recovery.
+I knew that a transaction groups several operations. It then commits or rolls back. When I built one, I learned that a transaction is more than a wrapper around SQL statements. It affects the interpreter, storage, row format, indexes, visibility rules, transaction state, and recovery.
 
-The difficult part was that writes could happen before a transaction committed. If a delete physically removed a row and its B+ tree entry immediately, a rollback would have to recreate the row, restore its location and index entry, and possibly repair the tree.
+The difficult part was this: a write can happen before the transaction commits. Assume that a delete removes a row and its B+ tree entry at once. Then a rollback must recreate the row. It must restore the row location and the index entry. It can also need to repair the tree.
 
-Instead, ANDB separates logical deletion from physical deletion. A deleted row stays in place. The deleting transaction ID is stored in `t_del`, and the index entry remains. Readers decide whether the row is visible based on the transaction state.
+ANDB uses a different method. It separates logical deletion from physical deletion. A deleted row stays in place. ANDB stores the deleting transaction ID in `t_del`. The index entry stays. Readers use the transaction state to decide if the row is visible.
 
 ```mermaid
 flowchart TD
@@ -131,41 +146,51 @@ flowchart TD
     InsertPending --> NotVisible["ROLLBACK: row is not visible"]
 ```
 
-The same idea works for inserts. Rollback does not always have to reverse every physical write. Transaction metadata can decide what readers are allowed to see. The tradeoff is that deleted rows still occupy space and old index entries can remain, so cleanup becomes a separate problem.
+The same idea works for inserts. A rollback does not always need to reverse each physical write. Transaction metadata can decide what readers can see. The tradeoff is that deleted rows still use space. Old index entries can also stay. Cleanup becomes a separate problem.
 
 ## The part where I learned my limits
 
-ANDB is a learning project, not a production database. It contains a WAL and transaction logs, but it does not have complete crash recovery. Insert WAL logging is incomplete, and the database does not replay the WAL when it starts again.
+ANDB is a learning project. It is not a production database. It has a WAL and transaction logs, but it does not have complete crash recovery. The WAL logging for inserts is incomplete. The database does not replay the WAL when it starts again.
 
-The storage model is also simpler than a production system. There is no real buffer pool, so pages are read from disk as needed. The B+ tree is disk-backed rather than loaded entirely into memory. Space reclamation is unfinished, and parts of B+ tree deletion, including physical index deletion and complete underflow handling, are incomplete.
+The storage model is also simpler than a production system:
 
-I am glad I can see those limitations now. A project like this teaches you as much from what did not work as from what did.
+- There is no real buffer pool. The database reads pages from disk when it needs them.
+- The B+ tree is backed by disk. It is not fully loaded into memory.
+- Space reclamation is not finished.
+- Parts of B+ tree deletion are not finished. This includes physical index deletion and complete underflow handling.
+
+I am glad that I can see these limits now. A project like this teaches you as much from what did not work as from what worked.
 
 ## What surprised me most
 
-The biggest surprise was how quickly one simple problem led to another. I started with, “I just need to store some rows.” Then I needed better searching. That led to indexes, B+ trees, pages, and disk layout.
+I was surprised how fast one simple problem led to the next problem. I started with "I need to store some rows." Then I needed better search. This led to indexes, B+ trees, pages, and disk layout.
 
-Transactions led to transaction IDs and visibility. Visibility led to rollback. Rollback led to physical cleanup. Durability raised another set of problems around flushing, logging, and recovery.
+Transactions led to transaction IDs and visibility. Visibility led to rollback. Rollback led to physical cleanup. Durability added more problems: flushing, logging, and recovery.
 
-Each layer solved one problem and exposed another one underneath it. Before building ANDB, I mostly saw a database as an abstraction that accepted SQL and returned data. After building it, I started seeing the layers underneath:
+Each layer solved one problem and showed another problem below it. Before ANDB, I saw a database as an abstraction. It accepted SQL and returned data. After ANDB, I saw the layers below:
 
 - A query is text until a parser gives it meaning.
-- A row is data until the storage engine decides how to place it on a page.
-- An index is a data structure that must stay consistent with the rows it points to.
-- A transaction decides what changes are visible and what the database can promise after a commit.
+- A row is data until the storage engine decides where to put it in a page.
+- An index is a data structure. It must stay consistent with the rows that it points to.
+- A transaction decides which changes are visible. It also decides what the database can promise after a commit.
 
 ## What I would build differently today
 
-If I started ANDB again, I would spend more time on the storage engine before adding more database features. I would build a proper page cache or buffer pool, complete the recovery system instead of leaving a partially implemented WAL, finish physical space reclamation, and make transaction state safe for concurrent clients.
+If I started ANDB again, I would spend more time on the storage engine before I added database features. I would do these things:
 
-I would also spend more time testing failure cases. The difficult part of systems programming is often not making the happy path work. It is deciding what happens when the system is interrupted halfway through.
+- Build a proper page cache or buffer pool.
+- Complete the recovery system. The WAL is only partly implemented.
+- Finish physical space reclamation.
+- Make the transaction state safe for concurrent clients.
+
+I would also test more failure cases. In systems programming, the happy path is often not the hard part. The hard part is to decide what happens when the system stops halfway.
 
 ## Why I still like this project
 
-ANDB was never meant to compete with PostgreSQL or MySQL. The point was to take something I normally use as a black box and open it up.
+ANDB was never meant to compete with PostgreSQL or MySQL. I wanted to open a system that I normally use as a black box.
 
-I built a database because I wanted to understand databases. I ended up learning how storage layout affects data structures, how indexes connect logical data to physical locations, how transactions affect the whole storage system, and how many guarantees we take for granted depend on careful work underneath the interface.
+I built a database to understand databases. I learned how storage layout affects data structures. I learned how indexes connect logical data to physical locations. I learned how transactions affect the whole storage system. I also learned that many guarantees that we take for granted depend on careful work below the interface.
 
-The project started with a file. It ended with a much better understanding of why a database needs so much more than a file, and that was exactly what I wanted from it.
+The project started with a file. It ended with a better understanding of why a database needs much more than a file. This is what I wanted from it.
 
-If you want to understand the implementation in more detail, you can read the [ANDB technical deep dive](/blog/andb-technical-deep-dive/). It follows a query from the CLI through the parser, transaction layer, storage engine, B+ tree, and disk, while also documenting what the current implementation does and does not guarantee.
+For more detail, read the [ANDB technical deep dive](/blog/andb-technical-deep-dive/). It follows a query from the CLI through the parser, the transaction layer, the storage engine, the B+ tree, and the disk. It also documents what the current implementation does and does not guarantee.
