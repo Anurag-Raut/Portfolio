@@ -7,16 +7,16 @@ tags: ['Go', 'Distributed Systems', 'Networking']
 draft: true
 ---
 
-Interfiles is a distributed file system written in Go on top of raw TCP. I wanted to understand coordination and data movement without leaning on a higher-level library.
+Interfiles is a distributed file system. I wrote it in Go on top of raw TCP. I wanted to learn how coordination and data movement work. For this reason, I did not use a high-level library.
 
-## Coordinator, not bottleneck
+## The master server is not a bottleneck
 
-A master server handles coordination and peer discovery but deliberately stays out of the data path. Peers register with it, then transfer file chunks directly to each other so the coordinator never becomes a throughput bottleneck.
+The master server coordinates the peers and helps them find each other. It does not carry file data. Each peer registers with the master server. Then the peers send file chunks directly to each other. This design keeps the master server from limiting throughput.
 
 ## Framing over TCP
 
-TCP is a byte stream, not a message stream, so the first real problem is framing. I used a small length-prefixed protocol so both sides always know where one message ends and the next begins.
+TCP is a byte stream. It does not keep message boundaries. For this reason, framing is the first real problem. I used a small length-prefixed protocol. Both sides always know where one message ends and the next message starts.
 
-- Length-prefixed frames for every control and data message.
-- Heartbeats so the master can drop dead peers.
-- Direct peer-to-peer streams for the actual file bytes.
+- Every control message and data message uses a length-prefixed frame.
+- Peers send heartbeats. The master server removes a peer that stops sending them.
+- File bytes travel on direct peer-to-peer streams.

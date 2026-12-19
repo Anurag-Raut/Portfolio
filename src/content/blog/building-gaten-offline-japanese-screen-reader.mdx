@@ -7,9 +7,9 @@ tags: ['Kotlin', 'Android', 'OCR', 'Jetpack Compose']
 draft: false
 ---
 
-Reading Japanese on a phone—in manga, games, or the browser—breaks down the moment you hit an unfamiliar word. Screenshotting into another app, hand-drawing kanji, or relying on cloud OCR kills your reading flow and stops working offline.
+You read Japanese on a phone in manga, in games, or in a browser. Then you find a word you do not know. The usual steps are slow. You take a screenshot and open another app. You draw kanji by hand. You use a cloud OCR service. These steps break your reading flow. They do not work offline.
 
-I built **Gaten** in Kotlin and Jetpack Compose so you can fire a trigger anywhere on Android, tap or lasso text directly on screen, read the definition immediately, and send the word to Anki in one tap—all **100% on-device** with no account and no server.
+I built **Gaten** in Kotlin and Jetpack Compose. You start Gaten with a trigger anywhere on Android. You tap or lasso text on the screen. You read the definition. You send the word to Anki with one tap. Everything runs **100% on-device**. Gaten needs no account and no server.
 
 ## The on-device reading pipeline
 
@@ -22,27 +22,40 @@ flowchart LR
     Dict --> Study["AnkiDroid export / optional WaniKani"]
 ```
 
-When triggered from a floating bubble, Quick Settings tile, or remapped hardware button, Gaten's `AccessibilityService` captures and freezes the current screen. Bundled **Google ML Kit** immediately indexes text lines with character-level hit boxes in the background—without cluttering the screen with bounding boxes—so only the text you tap or lasso gets highlighted.
+Three triggers start Gaten: a floating bubble, a Quick Settings tile, or a remapped hardware button. Gaten's `AccessibilityService` then captures the screen and freezes it. The bundled **Google ML Kit** indexes the text lines in the background. It gives character-level hit boxes. Gaten does not draw bounding boxes on the screen. Only the text that you tap or lasso is highlighted.
 
-## Dual-engine OCR with graceful fallback
+## Dual-engine OCR with fallback
 
-ML Kit ships inside the app so Gaten works out of the box with no extra download. For stylized fonts and vertical manga text, users can also enable **PP-OCRv6 Medium**, delivered in the background via Google Play Asset Delivery.
+ML Kit is inside the app. Gaten works at first start and needs no extra download. For stylized fonts and vertical manga text, you can enable **PP-OCRv6 Medium**. Google Play Asset Delivery downloads it in the background.
 
-When PP-OCRv6 is active, ML Kit still provides instant hit-testing while PP-OCRv6 upgrades recognized lines in the background. If PP-OCRv6 fails, isn't downloaded yet, or exceeds a 2.5-second budget on a line, Gaten falls back seamlessly to ML Kit so lookups never stall. Before querying the dictionary, a lightweight repair pass also resolves common OCR confusions (`ー`/`一`, `カ`/`力`, `ロ`/`口`) whenever a fix produces a better dictionary match.
+When PP-OCRv6 is active, ML Kit still gives instant hit-testing. PP-OCRv6 upgrades the recognized lines in the background. Gaten uses ML Kit instead in these cases:
+
+- PP-OCRv6 fails.
+- PP-OCRv6 is not downloaded yet.
+- PP-OCRv6 takes more than 2.5 seconds on a line.
+
+For this reason, a lookup never stalls. Before Gaten queries the dictionary, a light repair pass fixes common OCR confusions (`ー`/`一`, `カ`/`力`, `ロ`/`口`). Gaten applies a fix only when it gives a better dictionary match.
 
 ## Offline dictionary, AnkiDroid, and WaniKani
 
-Lookups run against a bundled **SQLite** database built from **JMdict** and **JMnedict**, with Japanese verb/adjective deinflection and direct kanji, kana, and romaji search inside the app.
+Lookups use a bundled **SQLite** database. The database is built from **JMdict** and **JMnedict**. Gaten supports deinflection of Japanese verbs and adjectives. You can also search by kanji, kana, or romaji in the app.
 
-To close the study loop:
+Two integrations complete the study loop:
 
-- **AnkiDroid:** One tap exports words through AnkiDroid's instant-add API with configurable decks, note types, field mapping, and duplicate detection.
-- **WaniKani (optional):** Connecting a personal token adds tappable kanji tiles under each lookup showing meanings, readings, radicals, and mnemonics—cached locally for offline reading—along with in-app lesson and review sessions.
+- **AnkiDroid:** One tap exports a word through the AnkiDroid instant-add API. You can configure decks, note types, and field mapping. Gaten also detects duplicates.
+- **WaniKani (optional):** When you connect a personal token, Gaten shows tappable kanji tiles under each lookup. The tiles show meanings, readings, radicals, and mnemonics. Gaten caches this data locally for offline reading. The app also has lesson sessions and review sessions.
 
-## Making a system overlay behave on Android
+## Making a system overlay work on Android
 
-Building a reliable system-wide overlay meant handling every lifecycle edge case Android throws at you. Gaten automatically drops pending captures and dismisses the overlay on screen off, device lock, incoming calls, firing alarms, power menus, display rotation, and foldable reshapes—while respecting `FLAG_SECURE` surfaces and keeping paused media paused.
+A reliable system-wide overlay must handle every Android lifecycle edge case. Gaten drops pending captures and closes the overlay in these cases:
 
-Built with Kotlin, Jetpack Compose, and AndroidX Navigation 3, Gaten is at `v0.6.2` and is what I use daily to read Japanese on my phone.
+- The screen turns off or the device locks.
+- A call comes in or an alarm rings.
+- The power menu opens.
+- The display rotates or a foldable device changes shape.
 
-You can browse the source on [GitHub](https://github.com/Anurag-Raut/Gaten).
+Gaten respects `FLAG_SECURE` surfaces. Paused media stays paused.
+
+Gaten uses Kotlin, Jetpack Compose, and AndroidX Navigation 3. The current version is `v0.6.2`. I use it every day to read Japanese on my phone.
+
+The source code is on [GitHub](https://github.com/Anurag-Raut/Gaten).

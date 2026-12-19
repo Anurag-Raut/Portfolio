@@ -7,54 +7,54 @@ tags: ['C++', 'Databases', 'Systems']
 draft: false
 ---
 
-Redis has an incredibly simple interface.
+Redis has a very simple interface.
 
 ```text
 SET name anurag
 GET name
 ```
 
-From the outside, it looks like little more than a very fast map.
+From the outside, it looks like a very fast map.
 
-But I wanted to understand what happens underneath that interface.
+I wanted to learn what happens below that interface.
 
-How do you organize millions of keys? How do you make better use of multiple CPU cores? What happens when the underlying hash table becomes full? And can you grow that hash table without periodically rehashing a huge portion of the database?
+How do you organize millions of keys? How do you use more than one CPU core? What happens when the hash table is full? Can you grow the hash table without a rehash of a large part of the database?
 
-Those questions led me to build **Better Redis**, an in-memory key-value database written from scratch in C++.
+These questions led me to build **Better Redis**. It is an in-memory key-value database. I wrote it from scratch in C++.
 
-The project is built around two main ideas:
+The project has two main ideas:
 
-1. **Partition the keyspace across shards so operations can be processed concurrently.**
-2. **Avoid expensive global hash-table resizing by splitting and rehashing only the region that becomes full.**
+1. **Partition the keyspace across shards. This lets the database process operations at the same time.**
+2. **Avoid a global hash-table resize. Split and rehash only the region that is full.**
 
-The goal was not to recreate Redis feature-for-feature. Better Redis does not implement persistence, replication, Pub/Sub, Redis data types, or the complete Redis protocol.
+I did not want to recreate every Redis feature. Better Redis does not implement persistence, replication, Pub/Sub, Redis data types, or the complete Redis protocol.
 
-I wanted to focus on the part I found most interesting: the storage engine and the architecture underneath `GET`, `PUT`, and `DELETE`.
+I wanted to focus on the storage engine. I also wanted to focus on the architecture below `GET`, `PUT`, and `DELETE`.
 
 ## The inspiration: DragonflyDB
 
-Better Redis was heavily inspired by **DragonflyDB**, particularly its multithreaded architecture and custom **DashTable** design.
+**DragonflyDB** was the main inspiration for Better Redis. I used its multithreaded architecture and its custom **DashTable** design.
 
-I first came across some of these ideas through Arpit Bhayani's videos on DragonflyDB internals. They made me dig deeper into how Dragonfly approaches storage and concurrency.
+I first learned some of these ideas from Arpit Bhayani's videos on DragonflyDB internals. The videos made me study how Dragonfly handles storage and concurrency.
 
-What interested me most was that Dragonfly was not simply trying to make a traditional Redis-like architecture faster. It reconsidered some underlying design decisions, including how work is distributed across CPU cores and how its hash table grows.
+Dragonfly does not only make a traditional Redis-like architecture faster. It changes some basic design decisions. It changes how work moves across CPU cores. It also changes how the hash table grows.
 
-I wanted to understand those ideas properly. For me, the best way to understand a system is to try building a simplified version of it myself.
+I wanted to understand these ideas well. For me, the best way to understand a system is to build a simple version of it.
 
 ## Why build it?
 
-The first idea I wanted to explore was **parallelism**.
+The first idea was **parallelism**.
 
-A single large shared data structure can easily become a point of contention. If many operations need to synchronize around the same structure, adding more CPU cores does not necessarily mean proportionally more work gets done.
+A single large shared data structure can become a point of contention. Many operations can need to synchronize on the same structure. In this case, more CPU cores do not give proportionally more work.
 
-Instead, Better Redis divides the keyspace into **shards**. For every key, the database calculates a hash and determines which shard owns it:
+For this reason, Better Redis divides the keyspace into **shards**. For each key, the database calculates a hash. The hash shows which shard owns the key:
 
 ```cpp
 size_t hashValue = hash<string>{}(key);
 int shardIndex = hashValue % numberOfShards;
 ```
 
-Conceptually:
+For example:
 
 ```text
 user:100     → Shard 1
@@ -62,11 +62,11 @@ session:42   → Shard 4
 order:9001   → Shard 7
 ```
 
-Different shards can process work independently. This gives the system an opportunity to use multiple CPU cores rather than forcing every operation through one shared execution path.
+Different shards process work independently. The system can use many CPU cores. It does not send every operation through one shared execution path.
 
-The second idea was even more interesting: **rehashing**.
+The second idea was **rehashing**. I found it more interesting.
 
-A traditional hash table has a limited capacity. Once it becomes too full, it usually needs to grow:
+A traditional hash table has a limited capacity. When the table is too full, it must grow:
 
 ```text
 Hash table becomes full
@@ -78,9 +78,9 @@ Recalculate positions
 Move existing entries
 ```
 
-For a small data structure, this is perfectly reasonable. But when a table contains a very large number of keys, resizing can require touching and relocating a large amount of data at once.
+For a small data structure, this is acceptable. But a table can hold a very large number of keys. Then a resize must touch and move a large amount of data at one time.
 
-I wanted to experiment with a more incremental approach. Instead of resizing one giant table, Better Redis divides storage into smaller **segments**. When one segment becomes full, only that region is split and its keys are redistributed.
+I wanted to try an incremental method. Better Redis divides storage into small **segments**. It does not resize one giant table. When a segment is full, Better Redis splits only that segment. It then redistributes the keys of that segment.
 
 ```mermaid
 flowchart LR
@@ -89,11 +89,11 @@ flowchart LR
     Rehash --> Keep[Leave other segments untouched]
 ```
 
-That became the central idea behind the project.
+This became the central idea of the project.
 
 ## The architecture
 
-At a high level, Better Redis looks like this:
+This is the high-level architecture of Better Redis:
 
 ```mermaid
 flowchart TD
@@ -105,33 +105,33 @@ flowchart TD
     Buckets --> Slots[Key / value slots]
 ```
 
-Each layer has one fairly small responsibility.
+Each layer has one small responsibility.
 
-The **Database** determines which shard should receive a key. Each **Shard** processes operations against its own storage. Inside each shard is a custom hash table called `Dashtable`.
+The **Database** decides which shard receives a key. Each **Shard** processes operations on its own storage. Each shard has a custom hash table called `Dashtable`.
 
-The Dashtable manages multiple **segments**, and each segment contains multiple **buckets**. At the bottom are the actual key-value slots.
+The Dashtable manages many **segments**. Each segment has many **buckets**. At the bottom are the key-value slots.
 
-Separating the system this way made each individual part easier to reason about.
+This separation made each part easier to understand.
 
 ## Building the hash table
 
-At the lowest level, the storage format is intentionally simple. A bucket contains a fixed number of key-value slots, essentially:
+At the lowest level, the storage format is simple. A bucket has a fixed number of key-value slots. Each slot is:
 
 ```cpp
 pair<string, string>
 ```
 
-A `PUT` finds an available slot. A `GET` searches for the requested key. A `DELETE` clears the corresponding slot.
+A `PUT` finds an available slot. A `GET` searches for the requested key. A `DELETE` clears the slot.
 
-But the interesting problem is not storing the value. It is deciding which small portion of the table should contain the key.
+The interesting problem is not to store the value. The interesting problem is to decide which small part of the table holds the key.
 
-For that, Better Redis uses a **hash ring**.
+Better Redis uses a **hash ring** for this.
 
 ## Mapping keys onto a hash ring
 
-Imagine the complete hash space as a circular range. Each segment owns a region of that space, represented by a position on the ring.
+Think of the complete hash space as a circular range. Each segment owns a region of this space. A position on the ring represents the segment.
 
-When a key arrives, the database hashes it into the same range. The table then finds the first segment positioned at or after that key's hash. Internally, I use `lower_bound` over the ordered segment positions to locate the appropriate segment. If the hash falls beyond the last segment, the lookup wraps back to the first one.
+When a key arrives, the database hashes it into the same range. The table then finds the first segment at or after the hash of the key. I use `lower_bound` on the ordered segment positions to find the segment. If the hash is past the last segment, the lookup wraps to the first segment.
 
 ```mermaid
 flowchart LR
@@ -141,15 +141,15 @@ flowchart LR
     Wrap --> Segment
 ```
 
-This gives the structure an important property: different portions of the hash space can grow independently.
+This gives the structure an important property: different parts of the hash space can grow independently.
 
 ## Splitting only the full segment
 
-Suppose a segment currently owns a large portion of the hash space. Eventually its buckets become full.
+Assume that a segment owns a large part of the hash space. At some point, its buckets are full.
 
-Instead of increasing the size of the entire hash table, Better Redis inserts a new segment roughly halfway through the hash range handled by the full segment.
+Better Redis does not increase the size of the whole hash table. It inserts a new segment about halfway through the hash range of the full segment.
 
-The values from the full segment are removed and inserted again. Because the ring now contains another segment, some keys remain in the original segment while others move into the new one.
+Better Redis removes the values from the full segment and inserts them again. The ring now has another segment. Some keys stay in the original segment. Other keys move to the new segment.
 
 ```mermaid
 flowchart LR
@@ -159,15 +159,15 @@ flowchart LR
     Redistribute --> A[Segment A\nremaining keys]
 ```
 
-The exact distribution depends on the hashes. But the key point is what does **not** happen: the rest of the table is untouched.
+The hashes decide the exact distribution. But note what does **not** happen: the rest of the table does not change.
 
-As more areas become full, they can split independently. Growth happens incrementally instead of requiring one global resize.
+When more areas are full, they split independently. The table grows in small steps. It does not need one global resize.
 
 ## Buckets and collisions
 
-Once Better Redis has selected a segment, it hashes the key again to determine which bucket inside that segment should contain it.
+After Better Redis selects a segment, it hashes the key again. This second hash selects the bucket in the segment.
 
-Each bucket contains a fixed number of slots. If the selected bucket is full, the implementation attempts the next bucket. If that bucket also cannot accept the value, the segment is considered full.
+Each bucket has a fixed number of slots. If the selected bucket is full, the implementation tries the next bucket. If that bucket cannot accept the value, the segment is full.
 
 ```mermaid
 flowchart TD
@@ -182,7 +182,7 @@ flowchart TD
     Split --> Bucket
 ```
 
-That failure moves upward through the storage hierarchy:
+The failure moves up through the storage hierarchy:
 
 ```text
 Bucket full
@@ -198,13 +198,13 @@ Redistribute affected keys
 Retry PUT
 ```
 
-I liked this structure because resizing does not need to be understood by every layer. Buckets understand slots. Segments understand buckets. The Dashtable understands segments. The Database understands shards.
+I like this structure because not every layer must know about resizing. Buckets know slots. Segments know buckets. The Dashtable knows segments. The Database knows shards.
 
 ## Making it multithreaded
 
-The other major part of Better Redis is its execution model.
+The second major part of Better Redis is its execution model.
 
-Operations are represented as transactions:
+The database represents operations as transactions:
 
 ```text
 PUT key value
@@ -212,9 +212,9 @@ GET key
 DELETE key
 ```
 
-The database first determines which shard owns the requested key. Operations are then submitted to shard workers through a concurrent queue. The project uses C++ `promise` and `future` objects to communicate results back to the caller.
+First, the database finds the shard that owns the key. Then it submits the operation to the shard workers through a concurrent queue. The project uses C++ `promise` and `future` objects. They send the results back to the caller.
 
-A read roughly follows this path:
+A read follows this path:
 
 ```mermaid
 sequenceDiagram
@@ -233,21 +233,21 @@ sequenceDiagram
     W-->>C: promise.set_value(...)
 ```
 
-Concurrency is not only about putting locks around shared memory. Sometimes the better approach is to reduce how much memory needs to be shared in the first place.
+Concurrency is not only about locks on shared memory. Sometimes a better method is to share less memory.
 
-By partitioning the keyspace into shards, independent keys can be routed to independent pieces of the system. That gives the architecture an opportunity to take advantage of multiple CPU cores while reducing contention between unrelated operations.
+The database partitions the keyspace into shards. It sends independent keys to independent parts of the system. The architecture can then use many CPU cores. It also reduces contention between unrelated operations.
 
-The current project is still a prototype. One thing I would improve today is making queue ownership even stricter so each shard completely owns its own execution path. Implementing this version helped me understand why data ownership is such an important part of designing concurrent systems.
+The current project is a prototype. Today, I would make queue ownership stricter. Each shard would fully own its execution path. This version helped me understand why data ownership is important in concurrent system design.
 
 ## Following a PUT through Better Redis
 
-With everything combined, a simple operation like:
+Take this simple operation:
 
 ```cpp
 db.Put("anurag", "raut");
 ```
 
-passes through several layers:
+It passes through several layers:
 
 ```mermaid
 flowchart TD
@@ -263,50 +263,50 @@ flowchart TD
     Split --> Ring
 ```
 
-If the selected segment is full, the new segment is created, local keys are redistributed, and the `PUT` is retried. All of that machinery exists underneath an API that, from the outside, looks incredibly simple.
+If the selected segment is full, Better Redis creates a new segment. It redistributes the local keys. Then it retries the `PUT`. All of this machinery is below an API that looks very simple from the outside.
 
-That contrast is what made this project fun to build.
+This contrast made the project fun to build.
 
 ## Testing Better Redis
 
-I used **GoogleTest** for testing and integrated **Hiredis** so I could also run similar workloads against an actual Redis instance.
+I used **GoogleTest** for testing. I added **Hiredis** to run similar workloads against a real Redis instance.
 
-One of the tests inserts 1,000,000 key-value pairs into Better Redis and then retrieves values afterward.
+One test inserts 1,000,000 key-value pairs into Better Redis. It then retrieves values.
 
-I would not use those tests to claim that Better Redis is faster than Redis. Redis has years of production optimization behind it, and a fair performance comparison would require carefully controlled benchmarks.
+I do not use these tests to claim that Better Redis is faster than Redis. Redis has years of production optimization. A fair performance comparison needs carefully controlled benchmarks.
 
-The Redis tests were mainly useful as a reference while I experimented with the architecture. If I continue the project, I would like to benchmark:
+The Redis tests were a reference while I tried the architecture. If I continue the project, I want to benchmark these items:
 
-- throughput across different shard counts;
-- read and write latency;
-- concurrent workloads;
-- the cost of segment splitting; and
-- how resizing latency changes as the dataset grows.
+- throughput with different shard counts
+- read latency and write latency
+- concurrent workloads
+- the cost of segment splitting
+- how resize latency changes when the dataset grows
 
 ## What I learned
 
 ### Hash tables become system-design problems
 
-In an algorithms class, a hash table is mostly about hashing and collision handling. In a database, you suddenly care about resizing behavior, memory ownership, latency spikes, concurrency, and how much existing data has to move whenever the structure changes.
+In an algorithms class, a hash table is mostly about hashing and collision handling. In a database, other topics become important: resize behavior, memory ownership, latency spikes, concurrency, and how much data moves when the structure changes.
 
 ### Sharding is not only for multiple servers
 
-I used to associate sharding mainly with spreading data across machines. But it is also useful inside a single process. Partitioning a keyspace creates smaller units of ownership that can process work independently.
+I used to think that sharding spreads data across machines. But it is also useful in a single process. A partitioned keyspace gives smaller units of ownership. Each unit can process work independently.
 
 ### Resizing does not have to be global
 
-This was probably the most interesting lesson from the project. A table does not necessarily need one global capacity. By dividing the hash space into segments, capacity can be added exactly where pressure appears.
+This was probably the most interesting lesson of the project. A table does not need one global capacity. When you divide the hash space into segments, you can add capacity exactly where the pressure is.
 
 ### Reading architecture is useful. Rebuilding it is better.
 
-I could have watched videos about DragonflyDB and understood the high-level idea. But implementing a simplified version forced me to answer questions that are not obvious from an architecture diagram:
+I could watch videos about DragonflyDB and understand the high-level idea. But a simple implementation made me answer questions that an architecture diagram does not answer:
 
 - How do you select a segment?
-- How do you know where to insert a new one?
-- Which keys need to move?
-- How do operations get routed between threads?
+- How do you know where to insert a new segment?
+- Which keys must move?
+- How do operations move between threads?
 
-Those details are where most of the learning happened.
+Most of the learning was in these details.
 
 ### Simple APIs hide complicated systems
 
@@ -314,14 +314,14 @@ Those details are where most of the learning happened.
 SET foo bar
 ```
 
-looks trivial. Underneath it can involve hashing, routing, worker threads, queues, collision handling, segment selection, memory allocation, resizing, and redistribution.
+This looks easy. But below it, the system can do many things: hashing, routing, worker threads, queues, collision handling, segment selection, memory allocation, resizing, and redistribution.
 
-That is probably my biggest takeaway from Better Redis. Using a database teaches you how to call it. Building one teaches you why something complicated can expose such a simple interface.
+This is probably my biggest lesson from Better Redis. When you use a database, you learn how to call it. When you build a database, you learn why a complicated system can have a simple interface.
 
 ## Closing thoughts
 
-Better Redis is not intended to replace Redis. It is a systems project I built to explore multithreaded storage, sharding, custom hash-table design, incremental resizing, and concurrency in C++, heavily inspired by the architecture of DragonflyDB.
+Better Redis does not replace Redis. It is a systems project. I built it to study multithreaded storage, sharding, custom hash-table design, incremental resizing, and concurrency in C++. The architecture of DragonflyDB was the main inspiration.
 
-And for me, that was much more interesting than simply implementing `GET` and `SET`.
+For me, this was more interesting than to implement only `GET` and `SET`.
 
-The complete source code is available at [github.com/Anurag-Raut/Better-Redis](https://github.com/Anurag-Raut/Better-Redis).
+The complete source code is at [github.com/Anurag-Raut/Better-Redis](https://github.com/Anurag-Raut/Better-Redis).
