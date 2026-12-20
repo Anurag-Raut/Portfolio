@@ -20,6 +20,11 @@ export const socialLinks = [
   { name: 'Twitter', url: 'https://twitter.com/AnuragRaut86', icon: 'twitter' },
 ];
 
+export const sponsorLinks = [
+  { name: 'Sponsor on GitHub', url: 'https://github.com/sponsors/Anurag-Raut' },
+  { name: 'Buy me a coffee', url: 'https://buymeacoffee.com/anuragraut' },
+];
+
 export const education = {
   institution: 'Dwarkadas J. Sanghvi College of Engineering',
   degree: 'Bachelor of Technology in Information Technology',

@@ -1,5 +1,5 @@
 ---
-import { siteConfig, socialLinks } from '../data/site';
+import { siteConfig, socialLinks, sponsorLinks } from '../data/site';
 const github = socialLinks.find((link) => link.name === 'GitHub');
 const linkedin = socialLinks.find((link) => link.name === 'LinkedIn');
 const year = new Date().getFullYear();
@@ -13,6 +13,10 @@ const year = new Date().getFullYear();
       <a href={`mailto:${siteConfig.email}`} class="primary-link">{siteConfig.email}</a>
       {github && <a href={github.url} target="_blank" rel="noopener noreferrer" class="secondary-link">GitHub</a>}
       {linkedin && <a href={linkedin.url} target="_blank" rel="noopener noreferrer" class="secondary-link">LinkedIn</a>}
+    </div>
+    <p class="body-text mt-8">If you like my open-source work, you can support it.</p>
+    <div class="mt-4 flex flex-wrap gap-3">
+      {sponsorLinks.map((link) => <a href={link.url} target="_blank" rel="noopener noreferrer" class="secondary-link">{link.name}</a>)}
     </div>
     <p class="metadata mt-12">© {year} {siteConfig.name}</p>
   </div>
