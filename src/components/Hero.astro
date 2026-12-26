@@ -1,12 +1,14 @@
 ---
 import { siteConfig, socialLinks } from '../data/site';
+import Traveler from './Traveler.astro';
 
 const github = socialLinks.find((link) => link.name === 'GitHub');
 const linkedin = socialLinks.find((link) => link.name === 'LinkedIn');
 ---
 
-<div class="hero-band">
-  <div class="mx-auto max-w-content px-6 pb-40 pt-14 sm:pt-20">
+<div class="hero-band relative overflow-hidden">
+  <Traveler />
+  <div class="relative mx-auto max-w-content px-6 pb-40 pt-14 sm:pt-20">
     <h1 class="display-title">{siteConfig.name}</h1>
     <p class="mt-3 font-pixel text-base uppercase tracking-widest text-text">
       Software Engineer <span lang="ja" aria-hidden="true" class="ml-2 whitespace-nowrap tracking-normal">電脳技師</span>

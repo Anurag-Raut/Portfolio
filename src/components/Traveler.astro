@@ -1,0 +1,124 @@
+---
+import { readFileSync } from 'node:fs';
+
+// The outline of the dunes, one height every 30 units, so that her feet follow the sand.
+const dunes = readFileSync('public/images/dunes.svg', 'utf8');
+const heights = [...dunes.matchAll(/L\d+ ([\d.]+)/g)].map(([, height]) => Number(height)).slice(0, 81);
+
+// Body parts of an armoured android, drawn from the side. The legs end in points, not feet. Feet are at 0,0, knees at -8 and the hip at -16.
+const hair = 'M-2.2-28.6C-2-31.4 2.4-31.6 2.7-28.8L2.5-26.6 1.6-26.2 1.2-25.2-.6-24.8-2.9-23.9-2.7-26Z';
+const torso = 'M-2.4-25.2-.4-25.9 1-25.9 2.6-24.8 2.9-22.6 1.5-19.4 2-15.4H-1.9L-1.3-19.4-2.5-22.4Z';
+const plate = 'M-2-25.3 1.2-25.8 1.9-23 .9-22.3.7-19.6H-.8L-1-22.2-2.2-22.8Z';
+const forearm = 'M-.9-20.4.5-20.8 3.2-18.7 2.7-17.2-.4-18.8Z';
+const longArm = 'M-1-25H.8L.6-20 .9-14.4H-.5L-.8-20Z';
+const thigh = 'M-1.7-16.5H1.5L1.9-13 1-7.8H-.9L-1.6-13Z';
+const shin = 'M-1.1-8.8H1L1.7-6.4 1.1-3.6.3.4H-.1L-.9-3.4-1.6-6.2Z';
+---
+
+<!--
+  A small black silhouette limps in from the left edge, covers a third of the way to the gate, and sits down
+  against a pillar. She stays there. Without the script, or with reduced motion, she already sits.
+-->
+<svg class="traveler" viewBox="0 0 2400 110" aria-hidden="true" data-heights={JSON.stringify(heights)}>
+  <path class="stone" d="M1306 30 1332 35 1328 90H1298Z" />
+
+  <g class="rest" transform={`translate(980 ${heights[32]})`}>
+    <path class="stone" d="M8-58 28-62 32 12H6Z" />
+    <g class="crouch">
+      <g transform="translate(3 6.5) rotate(-14 0 -16)"><path d={torso} /><path d={hair} transform="scale(-1 1)" /><path d={longArm} transform="rotate(28 0 -24)" /></g>
+      <path d={thigh} transform="translate(3 6.5) rotate(92 0 -16)" /><path d={shin} transform="translate(-4.6 -1.4) scale(-1 1)" />
+    </g>
+    <g class="sit">
+      <g transform="translate(4.2 14) rotate(5 0 -16)">
+        <path d={torso} /><path d={hair} transform="rotate(-16 0 -25) scale(-1 1)" /><path d={longArm} transform="rotate(48 0 -24)" />
+      </g>
+      <path d={thigh} transform="translate(4.2 14) rotate(133 0 -16)" /><path d={shin} transform="translate(-1.7 .4) scale(-1 1)" />
+      <path d={thigh} transform="translate(4.2 14.8) rotate(87 0 -16)" /><path d={shin} transform="translate(-3.6 7) rotate(89 0 -8.2) scale(-1 1)" />
+    </g>
+  </g>
+
+  <g class="walk">
+    <g class="good leg"><path d={thigh} /><path class="shin" d={shin} /></g>
+    <g class="body"><path d={longArm} transform="rotate(-6 0 -24)" /><path d={torso} /><path d={hair} transform="rotate(8 0 -25)" /></g>
+    <g class="hurt leg"><path d={thigh} /><path class="shin" d={shin} /></g>
+    <g class="body"><path d={plate} /><path d={forearm} /></g>
+  </g>
+</svg>
+
+<script>
+  const scene = document.querySelector<SVGSVGElement>('.traveler')!;
+  const rest = scene.querySelector('.rest')!;
+  const heights: number[] = JSON.parse(scene.dataset.heights!);
+  const CYCLE = 1300; // One limping double step, in ms
+  const STRIDE = 26; // Its length
+
+  const groundAt = (x: number) => {
+    const position = (((x % 2400) + 2400) % 2400) / 30;
+    const index = Math.floor(position);
+    return heights[index] + (heights[index + 1] - heights[index]) * (position - index);
+  };
+
+  /** Puts the resting place a third of the way across the screen. Returns that place and the left edge of the screen. */
+  const place = () => {
+    const width = innerWidth * (2400 / scene.getBoundingClientRect().width);
+    const edge = 1200 - width / 2;
+    const end = edge + width / 3;
+    rest.setAttribute('transform', `translate(${end} ${groundAt(end)})`);
+    return { edge, end };
+  };
+
+  /** Limps from the left edge to the pillar. Each cycle has one long step and one short, slow one. */
+  const walk = async () => {
+    const { edge, end } = place();
+    const cycles = Math.ceil((end - edge + 15) / STRIDE);
+    const start = end - cycles * STRIDE;
+    const frames = Array.from({ length: cycles * 2 + 1 }, (_, half) => {
+      const cycle = Math.floor(half / 2);
+      const x = start + STRIDE * (cycle + (half % 2) * 0.68);
+      return { transform: `translate(${x}px, ${groundAt(x)}px)`, offset: (cycle + (half % 2) * 0.42) / cycles };
+    });
+    scene.dataset.state = 'walk';
+    const journey = scene.querySelector('.walk')!.animate(frames, { duration: cycles * CYCLE, fill: 'forwards' });
+    addEventListener('resize', () => journey.finish(), { once: true });
+    await journey.finished;
+    scene.dataset.state = 'stop';
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    scene.dataset.state = 'crouch';
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    delete scene.dataset.state;
+  };
+
+  place();
+  addEventListener('resize', place);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // She starts when the boot screen is gone.
+    if (document.getElementById('boot')?.classList.contains('on')) {
+      scene.dataset.state = 'wait';
+      addEventListener('boot-close', walk, { once: true });
+    } else walk();
+  }
+</script>
+
+<style>
+  .traveler { @apply pointer-events-none absolute bottom-0 left-1/2 max-w-none -translate-x-1/2 overflow-visible; width: 2400px; height: 110px; }
+  .stone { fill: theme('colors.canvas'); }
+  @media (max-width: 639px) { .traveler { width: 1680px; height: 77px; } }
+
+  .walk, .crouch, .traveler[data-state] .sit { visibility: hidden; }
+  .traveler:is([data-state='walk'], [data-state='stop']) .walk, .traveler[data-state='crouch'] .crouch { visibility: visible; }
+
+  /* The far leg makes a full step. The near one is hurt: it stays stiff and drags, and the body drops onto it. */
+  .leg { transform-origin: 0 -16px; }
+  .shin { transform-origin: 0 -8.2px; }
+  .body { transform-origin: 0 -16px; transform: rotate(6deg); }
+  [data-state='walk'] .body { animation: sway 1300ms ease-in-out infinite; }
+  [data-state='walk'] .good { animation: good-thigh 1300ms ease-in-out infinite; }
+  [data-state='walk'] .good .shin { animation: good-shin 1300ms ease-in-out infinite; }
+  [data-state='walk'] .hurt { animation: hurt-thigh 1300ms ease-in-out infinite; }
+  [data-state='walk'] .hurt .shin { animation: hurt-shin 1300ms ease-in-out infinite; }
+  @keyframes sway { 0%, 100% { transform: rotate(6deg); } 24% { transform: translateY(1.3px) rotate(15deg); } 60% { transform: rotate(5deg); } }
+  @keyframes good-thigh { 0%, 100% { transform: rotate(20deg); } 42% { transform: rotate(-27deg); } }
+  @keyframes good-shin { 0%, 100% { transform: rotate(6deg); } 20% { transform: rotate(46deg); } 42% { transform: rotate(0); } }
+  @keyframes hurt-thigh { 0%, 100% { transform: rotate(-8deg); } 42% { transform: rotate(17deg); } }
+  @keyframes hurt-shin { 0%, 100% { transform: rotate(2deg); } 42% { transform: rotate(5deg); } 70% { transform: rotate(14deg); } }
+</style>
