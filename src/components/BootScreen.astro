@@ -81,7 +81,8 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
 </div>
 
 <script is:inline>
-  // Play the boot sequence once per visit, and never for people who prefer reduced motion.
+  // Play the boot sequence at the start of a visit and on each reload, but not when a visitor comes back from another page.
+  // Never play it for people who prefer reduced motion.
   // The sound button sends `replay-boot` to play it again.
   (() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -113,13 +114,14 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
     };
     addEventListener('replay-boot', play);
 
+    const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
     try {
-      if (sessionStorage.getItem('booted')) return;
+      if (sessionStorage.getItem('booted') && !reloaded) return;
       sessionStorage.setItem('booted', '1');
     } catch {
       return;
     }
-    if (!location.hash) play();
+    if (reloaded || !location.hash) play();
   })();
 </script>
 
@@ -144,13 +146,14 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   .command {
     @apply absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2;
     letter-spacing: 0.3em;
+    line-height: 1.1;
     white-space: pre;
     animation: tear 110ms steps(1) var(--tear) forwards;
   }
   /* A letter arrives in red light and cools down to white */
-  .command span { @apply relative; animation: show 1ms linear var(--at) both, letter 150ms linear var(--at) backwards; }
+  .command span { @apply relative inline-block; animation: show 1ms linear var(--at) both, letter 150ms linear var(--at) backwards; }
   /* One cell is 0.8em wide. The cursor stands in a cell ahead until the next key, then leaves a dark red afterglow. */
-  .command span::after, .command i { content: ''; @apply absolute top-[0.02em] h-[0.98em] w-[0.54em]; left: calc(var(--lead, 0) * 0.8em); }
+  .command span::after, .command i { content: ''; @apply absolute top-[0.12em] h-[0.96em] w-[0.54em]; left: calc(var(--lead, 0) * 0.8em); }
   .command .runs::after { animation: cursor var(--hold) steps(1) var(--at) both, afterglow 130ms linear calc(var(--at) + var(--hold)) forwards; }
   .command .torn::after { @apply w-[1.2em]; background: linear-gradient(to top right, transparent 46%, #fff 47% 55%, #7a0000 56%); animation: torn 170ms linear var(--at) both; }
   .command .dark::after { @apply hidden; }
