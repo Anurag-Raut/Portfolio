@@ -44,6 +44,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   const heights: number[] = JSON.parse(scene.dataset.heights!);
 
   // Places are [x from the pillar, height above the sand]. Angles are degrees from upright, and positive leans right.
+  const FALL = -185; // Where the leg fails: in the small dip behind the top of the hill
   type Point = [number, number];
   type Pose = { hip: Point; torso: number; head: number; nearHand: Point; farHand: Point; nearFoot: Point; farFoot: Point };
   type Step = Pose & { at: number; facing: 1 | -1; hits?: boolean }; // `hits`: it arrives at full speed, and stops dead
@@ -91,7 +92,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   const planWalk = (stop: number, next: Point) => {
     strides = [];
     // The brave walk stumbles on the hill but stays up, bows to the one at the pillar, and stands still inside the gate.
-    const moments: [number, Kind][] = brave ? [[gate.sill - end, 'stand'], [-34, 'bow'], [-80, 'stumble']] : [];
+    const moments: [number, Kind][] = brave ? [[gate.sill - end, 'stand'], [-34, 'bow'], [FALL + 15, 'stumble']] : [];
     for (let index = 0, at = 0, to = stance(0, stop); to.x > edge - end - 20; index++) {
       const moment = moments[0] && to.x <= moments[0][0] ? moments.shift()![1] : 'limp';
       const kind = brave ? moment : rests.includes(index) ? 'rest' : special[index % 17] ?? 'limp';
@@ -213,43 +214,53 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
 
   /** The fall on the hill. It fights for each step of it, and its body does not follow. */
   const fall = (stop: number): Step[] => {
-    const ground = stop + 64; // Where the slide ends
+    const ground = stop + 142; // Where the slide ends, at the foot of the hill
     const step = (at: number, from: number, hip: Point, torso: number, head: number, nearHand: Point, farHand: Point, nearFoot: Point, farFoot: Point, hits = false): Step => {
       const move = ([x, y]: Point): Point => [from + x, y];
       return { at, facing: 1, hits, hip: move(hip), torso, head, nearHand: move(nearHand), farHand: move(farHand), nearFoot: move(nearFoot), farFoot: move(farFoot) };
     };
     return [
       { at: 0, facing: 1, ...walkPose(0) },
-      // The hurt knee buckles
-      step(280, stop, [4, 13], 21, 14, [8, 9], [9, 11], [4, 0], [-5, 0]),
-      // Two steps to stay up, with the arms out, too fast and too far forward
-      step(430, stop, [9, 13.6], 30, 2, [17, 13], [5, 13], [4, 0], [7, 3.2]),
-      step(570, stop, [15, 13.8], 36, -6, [25, 15], [8, 17], [4.5, 0.4], [21, 0]),
-      step(720, stop, [23, 13], 42, -10, [34, 13], [28, 18], [15, 1.4], [21, 0]),
-      step(860, stop, [30, 11.8], 48, -10, [41, 10], [39, 13], [31, 0], [21.5, 0.4]),
-      // The knee hits the sand, then the hands, and the arms fold
-      step(1050, stop, [37, 8.4], 54, 4, [49, 4.5], [47, 6], [30.5, 0.4], [25, 0.8], true),
-      step(1240, stop, [40.5, 7.2], 76, -10, [54, 0], [51.5, 0], [31.5, 0.4], [28.5, 0.6], true),
-      step(1420, stop, [44.5, 4.2], 93, 2, [59, 0.2], [53, 0], [32, 0.6], [30, 1.6]),
-      step(1600, stop, [50, 2.1], 95, -8, [68, 0.3], [53, 0], [33.5, 1.2], [35.5, 4], true),
-      // It slides on its chest until the sand holds it
-      step(1950, stop, [57.5, 1.9], 93, -2, [77, 0.4], [57, 0.2], [40.2, 0.6], [42.5, 1.8]),
-      step(2700, stop, [64, 1.8], 90, 8, [84, 0.4], [62.5, 0.3], [46.6, 0.4], [48.3, 0.6]),
-      step(4100, ground, [0, 1.8], 89, 8, [20, 0.4], [-1.5, 0.3], [-17.4, 0.4], [-15.7, 0.6]),
+      // The hurt foot slips on the loose sand, and the body sinks to its knees
+      step(260, stop, [3, 14.6], 16, 16, [7, 13], [5, 9], [2.6, 0.2], [-4, 0.8]),
+      step(480, stop, [7, 11.2], 27, 8, [14, 9], [13, 10], [1, 0.3], [-1, 0.6]),
+      step(690, stop, [10, 8.5], 33, 22, [18, 5.5], [19.5, 6], [1, 0.4], [1.8, 0.6], true),
+      // It falls on its hands, and holds there with its head down
+      step(980, stop, [11.5, 7.6], 68, 6, [24.5, 0], [22.5, 0], [2, 0.4], [2.6, 0.6], true),
+      step(1700, stop, [12, 7.9], 63, 28, [24.5, 0], [22.5, 0], [2.6, 0.4], [3.2, 0.6]),
+      // It looks up and tries to rise, but one hand slips, and the arms fold
+      step(2500, stop, [12.6, 8.6], 54, -6, [24.5, 0], [22.5, 0], [3.2, 0.4], [3.8, 0.6]),
+      step(2680, stop, [12.8, 8.2], 57, -2, [25, 0], [22.5, 0], [3.4, 0.4], [4, 0.6]),
+      step(2900, stop, [14.5, 7], 70, 8, [30, 0.2], [23, 0], [4.6, 0.4], [5.2, 0.6]),
+      step(3160, stop, [18, 3.2], 89, -4, [36, 0.3], [24, 0], [4.6, 0.6], [5.6, 1.2], true),
+      // The sand carries it down on its chest, slowly at first
+      step(3500, stop, [22, 1.9], 92, 4, [41.5, 0.4], [21, 0.2], [4.8, 0.6], [6.4, 1.4]),
+      step(4300, stop, [39, 1.8], 91, 6, [58.5, 0.4], [37, 0.3], [21.6, 0.4], [23.3, 0.9]),
+      step(5100, stop, [57, 1.8], 91, 4, [76.5, 0.4], [55.5, 0.3], [39.6, 0.4], [41.3, 0.7]),
+      step(5800, stop, [66, 1.8], 90, 8, [85, 0.4], [64.5, 0.3], [48.6, 0.4], [50.3, 0.6]),
+      // One hand grips the sand, and it lifts its head. For a moment it holds
+      step(6500, stop, [68, 1.9], 80, -16, [85, 0], [77, 0], [50.6, 0.4], [52.5, 0.6]),
+      step(7100, stop, [69, 2], 77, -20, [85, 0], [77, 0], [51.6, 0.4], [53.5, 0.6]),
+      // The sand gives way, and it slides to the foot of the hill
+      step(7450, stop, [75, 1.8], 90, 4, [94, 0.3], [78, 0.2], [57.6, 0.5], [59.5, 1.2]),
+      step(8200, stop, [98, 1.8], 92, 6, [117.5, 0.4], [96.5, 0.3], [80.6, 0.5], [82.5, 1]),
+      step(9200, stop, [127, 1.8], 90, 8, [146.5, 0.4], [125.5, 0.3], [109.6, 0.4], [111.3, 0.7]),
+      step(10100, ground, [0, 1.8], 90, 8, [20, 0.4], [-1.5, 0.3], [-17.4, 0.4], [-15.7, 0.6]),
+      step(10800, ground, [0, 1.8], 89, 8, [20, 0.4], [-1.5, 0.3], [-17.4, 0.4], [-15.7, 0.6]),
       // It puts its hands below its shoulders, gets a knee under its body, and pushes
-      step(4900, ground, [0, 1.8], 87, -6, [12, 0], [10, 0], [-17.4, 0.4], [-15.7, 0.6]),
-      step(5900, ground, [0.6, 2.8], 61, 14, [12, 0], [10, 0], [-16.4, 0.4], [-14.5, 0.6]),
-      step(6900, ground, [3, 7.8], 66, 20, [12, 0], [10, 0], [-7.5, 0.4], [-9.5, 0.6]),
-      step(7700, ground, [3.4, 8.8], 50, 24, [9.6, 1.4], [10, 0], [-7.5, 0.4], [-3, 0.4]),
+      step(11600, ground, [0, 1.8], 87, -6, [12, 0], [10, 0], [-17.4, 0.4], [-15.7, 0.6]),
+      step(12600, ground, [0.6, 2.8], 61, 14, [12, 0], [10, 0], [-16.4, 0.4], [-14.5, 0.6]),
+      step(13600, ground, [3, 7.8], 66, 20, [12, 0], [10, 0], [-7.5, 0.4], [-9.5, 0.6]),
+      step(14400, ground, [3.4, 8.8], 50, 24, [9.6, 1.4], [10, 0], [-7.5, 0.4], [-3, 0.4]),
       // The arms shake, and everything gives way
-      step(7900, ground, [3.6, 8.3], 54, 27, [9.6, 1], [10, 0], [-7.5, 0.4], [-3, 0.4]),
-      step(8080, ground, [3.6, 8.9], 50, 24, [9.8, 1.2], [10, 0], [-7.5, 0.4], [-3, 0.4]),
-      step(8260, ground, [3.8, 8.2], 56, 29, [10, 0.6], [10.2, 0], [-7.5, 0.4], [-3.4, 0.4]),
-      step(8620, ground, [5, 2.2], 90, -4, [24, 0.3], [13, 0], [-10, 0.6], [-8.5, 1.6], true),
-      step(8900, ground, [5, 1.8], 88, 12, [25, 0.4], [4, 0.2], [-12, 0.4], [-10.5, 0.6]),
-      step(10600, ground, [5, 1.8], 88, 12, [25, 0.4], [4, 0.2], [-12, 0.4], [-10.5, 0.6]),
-      ...drag(11300, ground + 5),
-      ...crawl(11500),
+      step(14600, ground, [3.6, 8.3], 54, 27, [9.6, 1], [10, 0], [-7.5, 0.4], [-3, 0.4]),
+      step(14780, ground, [3.6, 8.9], 50, 24, [9.8, 1.2], [10, 0], [-7.5, 0.4], [-3, 0.4]),
+      step(14960, ground, [3.8, 8.2], 56, 29, [10, 0.6], [10.2, 0], [-7.5, 0.4], [-3.4, 0.4]),
+      step(15320, ground, [5, 2.2], 90, -4, [24, 0.3], [13, 0], [-10, 0.6], [-8.5, 1.6], true),
+      step(15600, ground, [5, 1.8], 88, 12, [25, 0.4], [4, 0.2], [-12, 0.4], [-10.5, 0.6]),
+      step(17300, ground, [5, 1.8], 88, 12, [25, 0.4], [4, 0.2], [-12, 0.4], [-10.5, 0.6]),
+      ...drag(18000, ground + 5),
+      ...crawl(18200),
     ];
   };
 
@@ -303,10 +314,10 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     const hill = edge < 640;
     end = hill ? 885 : edge + width / 3;
     stone.setAttribute('transform', `translate(${end} ${groundAt(end)})`);
-    const stop = brave ? edge + width + 30 - end : hill ? -107 : -44;
+    const stop = brave ? edge + width + 30 - end : hill ? FALL : -44;
     planWalk(stop, hill || brave ? [280, stop + 4] : [800, stop + 1]);
     // The last moment of the walk is a step too, so that the fall starts at the speed of the walk.
-    steps = [{ at: -16, facing: 1, ...walkPose(-16) }, ...(hill ? fall(-107) : collapse())];
+    steps = [{ at: -16, facing: 1, ...walkPose(-16) }, ...(hill ? fall(FALL) : collapse())];
   };
 
   /** The height of the sand, or of the gate's steps where they are higher. */
