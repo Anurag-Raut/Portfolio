@@ -51,7 +51,7 @@ async function getProgress() {
     const kinds = Object.entries(counts.get(date) ?? {}).filter(([, amount]) => amount > 0);
     const count = kinds.reduce((sum, [, amount]) => sum + amount, 0);
     const level = [1, 11, 26, 51].filter((minimum) => count >= minimum).length;
-    return { date, count, level, note: count ? [`${count} ${count === 1 ? 'milestone' : 'milestones'}`, kinds.map(([kind, amount]) => `${amount} ${kind}`).join(' / ')] : ['No milestones'] };
+    return { date, count, level, note: count ? [`${count} ${count === 1 ? 'milestone' : 'milestones'}`, kinds.map(([kind, amount]) => `${amount} ${kind}`).join(' / ')] : [] };
   });
 
   // Easter egg: the one study day in the middle of a long break, with two empty weeks on each side.
