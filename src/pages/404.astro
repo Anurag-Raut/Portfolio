@@ -1,19 +1,28 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import BaseHead from '../components/BaseHead.astro';
+import '../styles/global.css';
 ---
 
-<BaseLayout
-  title="404: Page Not Found"
-  description="The page you are looking for does not exist."
-  noindex={true}
->
-  <section class="content-wrapper flex min-h-[60vh] flex-col items-center justify-center text-center">
-    <div class="w-full max-w-md">
-      <h1 class="display-title mb-4">404</h1>
-      <p class="body-text mb-8">Page not found.</p>
-      <a href="/" class="primary-link">
-        Go home
-      </a>
-    </div>
-  </section>
-</BaseLayout>
+<!-- An empty black screen without the menu and footer. 無 means nothing. The clock reads 404. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead title="404: Page Not Found" description="The page you are looking for does not exist." noindex={true} />
+  </head>
+  <body class="!bg-black">
+    <main class="blank flex min-h-screen flex-col items-center justify-center text-center font-display font-bold uppercase text-accent">
+      <span aria-hidden="true" class="h-2.5 w-2.5 rounded-full border border-accent"></span>
+      <p lang="ja" aria-hidden="true" class="mt-2 flex items-center gap-2 text-4xl leading-none">
+        <span class="font-normal">&#123;</span><span class="font-pixel text-3xl">無</span><span class="font-normal">&#125;</span>
+      </p>
+      <h1 class="mt-3 text-xl !leading-[1.05] tracking-wide">This page<br />left blank<br />intentionally.</h1>
+      <p class="mt-10 text-lg font-normal tracking-wider"><span class="sr-only">Error 404</span><span aria-hidden="true">04:04:04</span></p>
+      <a href="/" class="mt-10 font-pixel text-xs font-normal normal-case text-muted/70 hover:text-accent">Return</a>
+    </main>
+  </body>
+</html>
+
+<style>
+  .blank { text-shadow: 0 0 0.6em rgb(255 46 46 / 0.45); }
+  .rounded-full { border-radius: 50%; }
+</style>
