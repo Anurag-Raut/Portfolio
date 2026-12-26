@@ -13,8 +13,8 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
   smallest size that YouTube allows, scaled down.
 -->
 <div class="fixed bottom-4 left-4 z-40 flex h-[38px] gap-2 font-pixel text-xs text-muted">
-  <button id="sound" type="button" aria-pressed="false" class="border border-border bg-canvas px-3 hover:border-accent hover:text-text aria-pressed:border-accent aria-pressed:text-accent">
-    <span lang="ja" aria-hidden="true">音</span> Sound <span id="sound-state" aria-hidden="true">off</span>
+  <button id="sound" type="button" aria-label="Sound" aria-pressed="false" class="border border-border bg-canvas px-3 hover:border-accent hover:text-text aria-pressed:border-accent aria-pressed:text-accent">
+    <span lang="ja" aria-hidden="true">音</span> <span id="sound-state" aria-hidden="true">Sound off</span>
   </button>
   <div id="deck" data-player={player} data-name={name} class="items-center gap-3 border border-border bg-[#0d0809] pr-3 [&:not([hidden])]:flex" hidden>
     <div id="deck-screen" class="h-9 w-9 overflow-hidden bg-black"></div>
@@ -201,7 +201,7 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
 
   const show = (on: boolean) => {
     button.setAttribute('aria-pressed', String(on));
-    state.textContent = on ? 'on' : 'off';
+    state.textContent = on ? 'Sound on' : 'Sound off';
     try { localStorage.setItem('sound', on ? 'on' : 'off'); } catch { /* No storage: the choice lasts for this page */ }
   };
 
@@ -279,18 +279,31 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
   try { waiting = localStorage.getItem('sound') === 'on'; } catch { /* No storage */ }
   if (waiting) {
     show(true);
+    state.textContent = 'Click to play';
     setUp();
     const gestures = ['pointerdown', 'pointerup', 'keydown']; // A finger counts only when it goes up
-    const wake = () => context!.resume();
+    const wake = (event?: Event) => {
+      if (!button.contains(event?.target as Node)) context!.resume(); // The button does this itself, on its click
+    };
     context!.addEventListener('statechange', () => {
       if (!waiting || context!.state !== 'running') return;
       waiting = false;
+      state.textContent = 'Sound on';
       gestures.forEach((name) => removeEventListener(name, wake));
       if (booting()) bootEffects(); else playSong();
     });
     gestures.forEach((name) => addEventListener(name, wake));
     wake();
   }
+
+  // Browsers block sound again after their own reload, but Chrome keeps it when the page reloads itself.
+  // So with sound on, the page answers Ctrl+R and F5. Shift still gives the full reload of the browser.
+  addEventListener('keydown', (event) => {
+    const reload = event.key === 'F5' ? !event.ctrlKey : (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'r';
+    if (!reload || event.shiftKey || event.altKey || button.getAttribute('aria-pressed') !== 'true') return;
+    event.preventDefault();
+    location.reload();
+  });
 
   // A key when the pointer reaches a link or a button, and a relay when it is pressed.
   document.addEventListener('pointerover', (event) => {
