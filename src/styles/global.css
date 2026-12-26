@@ -49,12 +49,13 @@
   /* A menu panel: thin outline with a thick bar on top. `.plate` is its label. */
   .panel { @apply border border-t-8 border-accent bg-surface p-4 sm:p-5; }
   .plate { @apply inline-block bg-text px-3 font-pixel text-sm uppercase tracking-widest text-canvas; }
-  /* A dim red sky with a distant stone gate on the right */
+  /* A red desert at dusk, from front to back: dunes in the page colour, the gate, buried pillars, haze over glowing sand */
   .hero-band {
     background:
-      linear-gradient(theme('colors.canvas'), theme('colors.canvas')) bottom / 100% 24px no-repeat,
-      url('/images/gate.svg') right 4vw bottom / 620px 300px no-repeat,
-      linear-gradient(#9c1015, #4d090c);
+      url('/images/dunes.svg') center bottom / 2400px 110px repeat-x,
+      url('/images/gate.svg') right 5vw bottom 18px / 400px 194px no-repeat,
+      url('/images/desert.svg') center bottom / 2400px 344px no-repeat,
+      linear-gradient(#260607, #430809 46%, #6d0b0a 72%, #4a0707);
   }
   /* The same gate in very faint red light, fixed behind the blog pages */
   .gate-backdrop {
@@ -109,6 +110,6 @@
   html { scroll-padding-top: 7rem; }
   .content-wrapper { padding-top: 40px; padding-bottom: 40px; }
   .section-hint { display: none; }
-  .hero-band { background-size: 100% 13px, 341px 165px, auto; background-position: bottom, right -30px bottom, 0 0; }
+  .hero-band { background-size: 1680px 77px, 310px 150px, 1560px 224px, auto; background-position: center bottom, right -40px bottom 10px, center bottom, 0 0; }
   .gate-backdrop { @apply hidden; }
 }
