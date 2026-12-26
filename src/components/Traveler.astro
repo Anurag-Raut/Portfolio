@@ -19,7 +19,8 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   A small black silhouette limps in from the left edge. A few steps down the hill its leg fails.
   It falls, cannot stand up again, drags itself to the first pillar with one hand, and rests there. A narrow screen does not show the hill,
   so there it just collapses before the pillar. With reduced motion, it already rests.
-  A visitor who saw it fail gets another ending on the next visit: it walks on, climbs the steps and goes through the gate.
+  A visitor who saw it fail gets another ending on the next visit: the one that failed still sits at the pillar, and a new one
+  passes it, climbs the steps and goes through the gate.
 -->
 <svg class="traveler" viewBox="0 0 2400 110" aria-hidden="true" data-heights={JSON.stringify(heights)}>
   <path class="stone" d="M1306 30 1332 35 1328 90H1298Z" />
@@ -49,6 +50,16 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
 
   const mix = (a: number, b: number, t: number) => a + (b - a) * t;
   const smooth = (t: number) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, t)))) / 2;
+  const bell = (t: number) => smooth(1 - Math.abs(2 * t - 1)); // From 0 up to 1 and back
+
+  /** A smooth curve through two points [time, value], with the speeds that it has there. */
+  const curve = ([start, a]: Point, [finish, b]: Point, speedA: number, speedB: number, time: number) => {
+    const span = finish - start;
+    const t = (time - start) / span;
+    return (1 + 2 * t) * (1 - t) ** 2 * a + t * (1 - t) ** 2 * span * speedA + t * t * (3 - 2 * t) * b + t * t * (t - 1) * span * speedB;
+  };
+  /** The speed at a point, from the speeds before and after it. With it, a curve never swings past a point. */
+  const through = (before: number, after: number) => before * after > 0 ? (2 * before * after) / (before + after) : 0;
 
   // On the second visit the figure is brave: it walks faster, and it reaches the gate.
   let brave = false;
@@ -63,66 +74,99 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   const stance = (index: number, x: number) => {
     const tired = brave ? 0 : Math.max(0, 1 - index / 16);
     return {
-      x, back: 3 + 4 * vary(index, 1), lean: 4 + 6 * tired + 5 * vary(index, 2),
-      head: 2 + 6 * tired + 9 * vary(index, 3), holds: vary(index, 4) < 0.35 + 0.4 * tired ? 1 : 0,
+      x, back: brave ? 6 + 2 * vary(index, 1) : 3.5 + 3.5 * vary(index, 1), lean: (brave ? 3 : 5) + 6 * tired + 4 * vary(index, 2),
+      head: (brave ? -2 : 3) + 6 * tired + 8 * vary(index, 3), holds: vary(index >> 2, 4) < (brave ? 0.2 : 0.4 + 0.4 * tired) ? 1 : 0,
     };
   };
 
   // The walk, planned backwards from the place where it ends. Most strides limp, and some are special.
-  type Kind = 'limp' | 'stumble' | 'rest' | 'look' | 'stand';
+  type Kind = 'limp' | 'stumble' | 'rest' | 'look' | 'bow' | 'stand';
   const special: Record<number, Kind> = { 1: 'stumble', 4: 'rest', 7: 'look', 10: 'stumble', 13: 'look', 15: 'rest' };
-  type Stride = { kind: Kind; index: number; at: number; time: number; from: ReturnType<typeof stance>; to: ReturnType<typeof stance> };
+  // `turn` is the part of the stride that the far leg needs for its step
+  type Stride = { kind: Kind; index: number; at: number; time: number; turn: number; from: ReturnType<typeof stance>; to: ReturnType<typeof stance> };
   let strides: Stride[] = [];
-  const planWalk = (stop: number) => {
+  let track: Point[] = []; // Where the hip is, as [time, x], from the last moment to the first
+  /** Plans the strides up to `stop`. `next` is the first place of the hip after the walk, so that it leaves the walk at the right speed. */
+  const planWalk = (stop: number, next: Point) => {
     strides = [];
-    // The brave walk stumbles on the hill but stays up, looks at the first pillar, and stands still inside the gate.
-    const moments: [number, Kind][] = brave ? [[gate.sill - end, 'stand'], [-30, 'look'], [-80, 'stumble']] : [];
+    // The brave walk stumbles on the hill but stays up, bows to the one at the pillar, and stands still inside the gate.
+    const moments: [number, Kind][] = brave ? [[gate.sill - end, 'stand'], [-34, 'bow'], [-80, 'stumble']] : [];
     for (let index = 0, at = 0, to = stance(0, stop); to.x > edge - end - 20; index++) {
       const moment = moments[0] && to.x <= moments[0][0] ? moments.shift()![1] : 'limp';
       const kind = brave ? moment : special[index % 17] ?? 'limp';
-      let length = { limp: (brave ? 25 : 19) + 7 * vary(index, 5), stumble: 27, rest: 0, look: 18, stand: 0 }[kind];
-      // The step before it stands ends exactly between the pillars of the gate.
-      if (moments[0]?.[1] === 'stand') length = Math.min(length, to.x - moments[0][0]);
-      const time = { limp: (brave ? 860 : 1080) + 330 * vary(index, 6) + (brave ? 0 : 25 * Math.max(0, 8 - index)), stumble: 1750, rest: 3100, look: 1650, stand: 3200 }[kind];
+      let length = { limp: (brave ? 20 : 14) + 5 * vary(index, 5), stumble: 17, rest: 0, look: 14, bow: 0, stand: 0 }[kind];
+      // It climbs the gate with short steps.
+      const climbs = brave && end + to.x > gate.path[0][0] && end + to.x < gate.path[4][0] + 20;
+      if (climbs) length = Math.min(length, 13 + 3 * vary(index, 5));
+      // It goes down steep sand with short steps too.
+      if (groundAt(end + to.x) - groundAt(end + to.x - length) > 2.5) length = Math.min(length, 12 + 3 * vary(index, 5));
+      // The step before it stands still ends exactly at that place.
+      if (moments[0]?.[1] === 'stand' || moments[0]?.[1] === 'bow') length = Math.min(length, to.x - moments[0][0]);
+      const time = { limp: (brave ? 1150 : 1450) + (brave ? 200 : 400) * vary(index, 6) + (brave ? 0 : 40 * Math.max(0, 8 - index)), stumble: 2100, rest: 3800, look: 2300, bow: 4200, stand: 3600 }[kind];
       const from = stance(index + 1, to.x - length);
+      if (climbs) from.back = 3;
+      if (!length) from.back = to.back = 0; // It stands still with both feet close
       at -= time;
-      strides.push({ kind, index, at, time, from, to });
+      strides.push({ kind, index, at, time, turn: kind === 'stumble' ? 0.28 : (brave ? 0.4 : 0.36) + 0.06 * vary(index, 7), from, to });
       to = from;
+    }
+    // The body is ahead of the middle of the feet each time a foot lands, most of all over the hurt leg. It never stops between them.
+    const over = ({ x, back }: ReturnType<typeof stance>): number => x + (4 - back) / 2 + Math.min(1.8, back / 2);
+    track = [next, [0, over(strides[0].to)]];
+    for (const { at, time, turn, from, to } of strides) {
+      if (to.x > from.x) track.push([at + time * turn, mix(over(from), over(to), 0.45)]);
+      track.push([at, over(from)]);
     }
   };
 
-  /** The walk at a time before 0. The far leg steps out fast. The near one is hurt, and drags behind. */
+  /**
+   * The walk at a time before 0. The far leg steps out fast, because the near one is hurt and cannot carry the body for long.
+   * Then the body rises over the straight far leg, and the near one drags behind, low over the sand.
+   */
   const walkPose = (time: number): Pose => {
-    const { kind, index, at, time: length, from, to } = strides.find((stride) => time >= stride.at) ?? strides[strides.length - 1];
+    const { kind, index, at, time: length, turn, from, to } = strides.find((stride) => time >= stride.at) ?? strides[strides.length - 1];
     const phase = (time - at) / length;
-    const turn = kind === 'stumble' ? 0.26 : 0.36 + 0.1 * vary(index, 7);
-    const good = smooth(phase / turn);
-    const hurt = smooth((phase - turn) / (0.84 + 0.16 * vary(index, 8) - turn));
-    const stepping = Math.sin(Math.PI * Math.min(1, phase / turn));
+    const good = phase / turn;
+    const hurt = (phase - turn + 0.05) / (0.93 + 0.07 * vary(index, 8) - turn);
     // Special strides add their own movement, which comes and goes
     const strong = smooth(phase * 4) * smooth((1 - phase) * 3);
-    const [stumble, rest, look] = [kind === 'stumble' ? strong : 0, kind === 'rest' ? strong : 0, kind === 'look' || kind === 'stand' ? strong : 0];
-    const still = kind === 'rest' || kind === 'stand';
+    const [stumble, rest, look] = [kind === 'stumble' ? strong : 0, kind === 'rest' ? strong : 0, kind === 'look' || kind === 'stand' ? strong : kind === 'bow' ? -0.6 * strong : 0];
+    const moving = to.x > from.x ? 1 : 0;
     const breath = rest * Math.sin((time / 1000) * Math.PI * 1.5);
 
-    const near = mix(from.x, to.x, hurt) + 4;
-    const far = mix(from.x - from.back, to.x - to.back, good);
-    const x = mix(mix(from.x, to.x, phase), (near + far) / 2, 0.55) + 0.6 + 2 * stumble;
-    // The hip is as high as both legs allow, and it drops when the hurt leg carries the body.
-    const straight = (foot: number) => Math.sqrt(17.8 ** 2 - (foot - x) ** 2) + groundAt(end + x) - groundAt(end + foot);
-    const y = Math.min(17.5, straight(near), straight(far)) - (0.6 + vary(index, 9)) * stepping * (still ? 0 : 1) - 2.6 * stumble - 1.4 * rest + 0.25 * breath;
+    // A foot comes up early, behind the body, and lands softly in front of it.
+    const lift = (step: number) => moving * bell(1 - (1 - Math.min(1, Math.max(0, step))) ** 1.4);
+    const near: Point = [mix(from.x, to.x, smooth(hurt)) + 4, (0.4 + 0.8 * vary(index, 10)) * lift(hurt)];
+    const far: Point = [mix(from.x - from.back, to.x - to.back, smooth(good)), (1.5 + vary(index, 11)) * lift(good)];
 
+    const next = Math.max(1, track.findIndex(([passed]) => passed <= time));
+    const speed = (knot: number) => track[knot + 1] ? (track[knot][1] - track[knot + 1][1]) / (track[knot][0] - track[knot + 1][0]) : 0;
+    const x = curve(track[next], track[next - 1], through(speed(next), speed(next - 1)), through(speed(next - 1), next > 1 ? speed(next - 2) : speed(next - 1)), time);
+
+    // The hip is as high as both legs allow, so it is low when the feet are apart. It sinks a little when the hurt leg carries the body.
+    const straight = ([foot, height]: Point) => Math.sqrt(17.87 ** 2 - (foot - x) ** 2) + height + groundAt(end + x) - groundAt(end + foot);
+    const [a, b] = [straight(near) + 0.4 * lift(hurt), straight(far)];
+    const y = (a + b - Math.hypot(a - b, 0.6)) / 2 - (brave ? 0.2 : 0.5) * moving * bell(good) - 1.2 * stumble - 1.4 * rest + 0.25 * breath;
+
+    // The body falls forward onto the hurt leg a moment later, and leans into a climb. The head stays almost still.
+    const sway = (brave ? 2 : 5) * moving * bell(phase / (turn + 0.2));
+    const climb = 0.5 * (groundAt(end + x - 8) - groundAt(end + x + 8));
+    const lean = mix(from.lean, to.lean, smooth(phase)) + sway + climb + 15 * stumble + 20 * rest - 4 * look + 2 * breath;
+    const [sin, cos] = [Math.sin((lean * Math.PI) / 180), Math.cos((lean * Math.PI) / 180)];
+
+    // The arms hang from the shoulder and swing against the legs, a moment later. One hand often holds the ribs.
+    const above = (handX: number, height: number): Point => [handX, height + groundAt(end + handX) - groundAt(end + x)];
+    const hang = (angle: number): Point => [x + 9.2 * sin + 11.8 * Math.sin(angle), y + 9.2 * cos - 11.8 * Math.cos(angle)];
+    const swing = -0.24 * (1 - strong * (kind === 'limp' ? 0 : 1)) * Math.cos(2 * Math.PI * (phase - 0.07));
     const holds = mix(from.holds, to.holds, smooth(phase));
-    const swing = 3.5 * (good - hurt);
-    const lean = mix(from.lean, to.lean, smooth(phase)) + 4 * stepping + 15 * stumble + 20 * rest - 4 * look + 2 * breath;
-    const hang = x + 9.2 * Math.sin((lean * Math.PI) / 180); // Straight below the shoulder
-    const nearHand: Point = [mix(hang + 0.8 + swing, x + 3.4, holds), mix(y - 2.2, y - 0.6, holds)];
+    const free = hang(0.08 + swing);
+    const nearHand = [mix(free[0], x + 2.5 * sin + 3 * cos, holds), mix(free[1], y + 2.5 * cos - 3 * sin, holds)];
+    const farHand = hang(0.08 - swing + 0.6 * stumble);
     return {
-      hip: [x, y], torso: lean, head: mix(from.head, to.head, smooth(phase)) + 3 * stepping + 6 * stumble + 14 * rest - 24 * look - 3 * breath,
-      nearHand: [nearHand[0] + 5 * stumble + rest * (near + 2.5 - nearHand[0]), nearHand[1] + 3 * stumble + rest * (9.6 - nearHand[1])],
-      farHand: [hang + 0.8 - swing + 7 * stumble, y - 2.2 + 2.5 * stumble],
-      nearFoot: [near, (0.2 + 0.9 * vary(index, 10)) * Math.sin(Math.PI * hurt) * (still ? 0 : 1)],
-      farFoot: [far, (still ? 0.5 : 1.6 + 1.6 * vary(index, 11)) * Math.sin(Math.PI * good)],
+      hip: [x, y], torso: lean, head: mix(from.head, to.head, smooth(phase)) - 0.8 * sway - climb + 6 * stumble + 14 * rest - 24 * look - 3 * breath,
+      // It rests with a hand on the hurt knee
+      nearHand: above(mix(nearHand[0] + 5 * stumble, near[0] + 2.5, rest), mix(nearHand[1] + 3 * stumble, 9.6, rest)),
+      farHand: above(farHand[0], farHand[1]), nearFoot: near, farFoot: far,
     };
   };
 
@@ -220,21 +264,15 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     const next = steps.findIndex(({ at }) => at > time);
     if (next < 0) return steps[steps.length - 1];
     const [from, to] = [steps[next - 1], steps[next]];
-    const span = to.at - from.at;
-    const t = (time - from.at) / span;
 
     const flow = (read: (pose: Pose) => number) => {
       const speed = (index: number) => {
         const [a, b] = [steps[index - 1], steps[index]];
         return a && b ? (read(b) - read(a)) / (b.at - a.at) : 0;
       };
-      const through = (index: number) => {
-        const [before, after] = [speed(index), speed(index + 1)];
-        return before * after > 0 ? (2 * before * after) / (before + after) : 0;
-      };
-      const start = from.hits ? 0 : through(next - 1);
-      const finish = to.hits ? 1.9 * speed(next) : through(next);
-      return (1 + 2 * t) * (1 - t) ** 2 * read(from) + t * (1 - t) ** 2 * span * start + t * t * (3 - 2 * t) * read(to) + t * t * (t - 1) * span * finish;
+      const start = from.hits ? 0 : through(speed(next - 1), speed(next));
+      const finish = to.hits ? 1.9 * speed(next) : through(speed(next), speed(next + 1));
+      return curve([from.at, read(from)], [to.at, read(to)], start, finish, time);
     };
     const point = (key: 'hip' | 'nearHand' | 'farHand' | 'nearFoot' | 'farFoot'): Point => [flow((pose) => pose[key][0]), flow((pose) => pose[key][1])];
     return {
@@ -265,8 +303,9 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     end = hill ? 885 : edge + width / 3;
     stone.setAttribute('transform', `translate(${end} ${groundAt(end)})`);
     const stop = brave ? edge + width + 30 - end : hill ? -107 : -44;
-    planWalk(stop);
-    steps = hill ? fall(-107) : collapse();
+    planWalk(stop, hill || brave ? [280, stop + 4] : [800, stop + 1]);
+    // The last moment of the walk is a step too, so that the fall starts at the speed of the walk.
+    steps = [{ at: -16, facing: 1, ...walkPose(-16) }, ...(hill ? fall(-107) : collapse())];
   };
 
   /** The height of the sand, or of the gate's steps where they are higher. */
@@ -280,7 +319,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     return Math.min(sand, mix(from[1], to[1], (x - from[0]) / (to[0] - from[0])));
   };
 
-  const rotate = (selector: string, angle: number) => scene.querySelectorAll<SVGElement>(selector).forEach((part) => { part.style.transform = `rotate(${angle}deg)`; });
+  const rotate = (selector: string, angle: number) => figure.querySelectorAll<SVGElement>(selector).forEach((part) => { part.style.transform = `rotate(${angle}deg)`; });
 
   /**
    * Draws one pose. The hands and feet are fixed places on the sand, and each limb bends to reach its place.
@@ -290,9 +329,6 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     const local = ([x, height]: Point): Point => [(x - hip[0]) * facing, groundAt(end + x) - height];
     const hipY = local(hip)[1];
     const lean = torso * facing;
-    // Black on black does not show, so a faint red edge follows the body up the steps. Behind the gate it is gone.
-    const x = end + hip[0];
-    figure.classList.toggle('lit', brave && x > gate.path[0][0] && x < gate.sill + 8);
     figure.style.transform = `translate(${end + hip[0]}px, ${hipY + 18}px) scaleX(${facing})`;
     rotate('.torso', lean);
     rotate('.head', head * facing);
@@ -323,6 +359,15 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   };
   const leave = () => { scene.dataset.state = 'gone'; };
 
+  /** Leaves a copy of the figure at the pillar, as it ended on the first visit. It does not breathe any more. */
+  const leaveBody = () => {
+    scene.querySelector('.past')?.remove();
+    draw(poseAt(Infinity));
+    const body = figure.cloneNode(true) as SVGGElement;
+    body.classList.add('past');
+    figure.before(body);
+  };
+
   // The browser of the visitor remembers that the figure failed once. Nothing leaves the browser.
   const remember = () => { try { localStorage.setItem('traveler', 'fell'); } catch { /* No storage: it always falls */ } };
   const remembers = () => { try { return localStorage.getItem('traveler') === 'fell'; } catch { return false; } };
@@ -330,6 +375,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   const start = () => {
     brave = remembers();
     place();
+    if (brave) leaveBody();
     delete scene.dataset.state;
     const walkTime = -strides[strides.length - 1].at;
     let began = 0;
@@ -366,6 +412,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     if (scene.dataset.state === 'wait') return place();
     if (brave) {
       place();
+      leaveBody();
       leave();
     } else rest();
   });
@@ -375,8 +422,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   .traveler { @apply pointer-events-none absolute bottom-0 left-1/2 max-w-none -translate-x-1/2 overflow-visible; width: 2400px; height: 110px; }
   .stone { fill: theme('colors.canvas'); }
   @media (max-width: 639px) { .traveler { width: 1680px; height: 77px; } }
-  :is([data-state='wait'], [data-state='gone']) .figure { visibility: hidden; }
-  .lit { filter: drop-shadow(0 0 0.7px #ff3a20); }
+  :is([data-state='wait'], [data-state='gone']) .figure:not(.past) { visibility: hidden; }
 
   .thigh, .torso { transform-origin: 0 -18px; }
   .shin { transform-origin: 0 -9.4px; }
