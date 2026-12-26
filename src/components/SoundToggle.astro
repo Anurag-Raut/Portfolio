@@ -252,7 +252,7 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&contr
       bootSounds.gain.setTargetAtTime(0, now + 0.05, 0.7);
       relay(now, 0.16);
     }
-    playTrain();
+    if (!waiting) playTrain(); // A blocked player would not start by itself later
   });
 
   // The calendar sends the times, in ms, of the letters that it types. No times means that its note is gone.
@@ -275,18 +275,15 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&contr
   if (waiting) {
     show(true);
     setUp();
+    const gestures = ['pointerdown', 'pointerup', 'keydown']; // A finger counts only when it goes up
     const wake = () => context!.resume();
     context!.addEventListener('statechange', () => {
       if (!waiting || context!.state !== 'running') return;
       waiting = false;
-      removeEventListener('pointerdown', wake);
-      removeEventListener('keydown', wake);
-      if (boot.classList.contains('hold')) dispatchEvent(new Event('sound-ready'));
-      else if (boot.classList.contains('on')) bootEffects();
-      else playTrain();
+      gestures.forEach((name) => removeEventListener(name, wake));
+      if (boot.classList.contains('on') && !boot.classList.contains('off')) bootEffects(); else playTrain();
     });
-    addEventListener('pointerdown', wake);
-    addEventListener('keydown', wake);
+    gestures.forEach((name) => addEventListener(name, wake));
     wake();
   }
 
