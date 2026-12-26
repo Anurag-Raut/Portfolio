@@ -1,0 +1,113 @@
+---
+import ActivityCalendar from './ActivityCalendar.astro';
+import SectionHeading from './SectionHeading.astro';
+
+type Assignment = {
+  data: { srs_stage: number; started_at: string | null; passed_at: string | null; burned_at: string | null };
+};
+
+const token = import.meta.env.WANIKANI_API_TOKEN;
+
+async function request(url: string) {
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}`, 'Wanikani-Revision': '20170710' },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`WaniKani returned ${response.status}`);
+  return response.json();
+}
+
+/**
+ * Reads the current level and all started items from WaniKani at build time.
+ * WaniKani no longer stores reviews, so daily activity is counted from the dates
+ * on which items were learned, passed (Guru) or burned.
+ */
+async function getProgress() {
+  const user = await request('https://api.wanikani.com/v2/user');
+  const items: Assignment['data'][] = [];
+  let url: string | null = 'https://api.wanikani.com/v2/assignments?started=true';
+  while (url) {
+    const page: { data: Assignment[]; pages: { next_url: string | null } } = await request(url);
+    items.push(...page.data.map((assignment) => assignment.data));
+    url = page.pages.next_url;
+  }
+
+  const toDate = (time: string | number) => new Date(time).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const counts = new Map<string, { learned: number; passed: number; burned: number }>();
+  for (const item of items) {
+    for (const [kind, time] of [['learned', item.started_at], ['passed', item.passed_at], ['burned', item.burned_at]] as const) {
+      if (!time) continue;
+      const day = counts.get(toDate(time)) ?? { learned: 0, passed: 0, burned: 0 };
+      day[kind]++;
+      counts.set(toDate(time), day);
+    }
+  }
+
+  // 52 full weeks plus the current week, starting on a Sunday.
+  const today = new Date(toDate(Date.now()));
+  const length = 52 * 7 + today.getUTCDay() + 1;
+  const days = Array.from({ length }, (_, index) => {
+    const date = new Date(today.getTime() - (length - 1 - index) * 86_400_000).toISOString().slice(0, 10);
+    const kinds = Object.entries(counts.get(date) ?? {}).filter(([, amount]) => amount > 0);
+    const count = kinds.reduce((sum, [, amount]) => sum + amount, 0);
+    const level = [1, 11, 26, 51].filter((minimum) => count >= minimum).length;
+    return { date, count, level, note: count ? [`${count} ${count === 1 ? 'milestone' : 'milestones'}`, kinds.map(([kind, amount]) => `${amount} ${kind}`).join(' / ')] : ['No milestones'] };
+  });
+
+  // Easter egg: the one study day in the middle of a long break, with two empty weeks on each side.
+  const calendar = days.map((day, index) => {
+    const around = [...days.slice(Math.max(0, index - 14), index), ...days.slice(index + 1, index + 15)];
+    const alone = day.count > 0 && around.length === 28 && around.every(({ count }) => count === 0);
+    return alone ? { ...day, secret: ['I tried.', 'Perhaps, this is hell.'] } : day;
+  });
+
+  return { level: user.data.level as number, items, days: calendar };
+}
+
+// Without a token, or if WaniKani is down, the section is left out so the deploy still works.
+if (!token) console.warn('[WaniKaniActivity] Section skipped: WANIKANI_API_TOKEN is not set');
+const progress = token
+  ? await getProgress().catch((error) => {
+      console.warn('[WaniKaniActivity] Section skipped:', error);
+      return null;
+    })
+  : null;
+
+const stages = [
+  { name: 'Apprentice', min: 1, max: 4 },
+  { name: 'Guru', min: 5, max: 6 },
+  { name: 'Master', min: 7, max: 7 },
+  { name: 'Enlightened', min: 8, max: 8 },
+  { name: 'Burned', min: 9, max: 9 },
+].map(({ name, min, max }) => ({
+  name,
+  count: progress?.items.filter(({ srs_stage }) => srs_stage >= min && srs_stage <= max).length ?? 0,
+}));
+const largestStage = Math.max(1, ...stages.map(({ count }) => count));
+---
+
+{progress && (
+  <section id="wanikani" class="content-wrapper border-t border-border">
+    <SectionHeading title="WaniKani activity" ja="日本語" hint="learning Japanese" />
+    <div class="panel">
+      <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <span class="plate">Study log</span>
+        <p class="text-sm text-muted">Level <span class="mx-1 font-display text-3xl font-bold leading-none text-accent">{progress.level}</span> of 60</p>
+      </div>
+      <ActivityCalendar days={progress.days} label="WaniKani calendar: items learned, passed or burned on each day of the last year" />
+      <p class="metadata mt-4">Items learned, passed or burned per day</p>
+
+      <dl class="mt-6 space-y-2 border-t border-border pt-5 font-mono text-xs">
+        {stages.map(({ name, count }) => (
+          <div data-reticle class="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-3">
+            <dt class="uppercase text-muted">{name}</dt>
+            <dd aria-hidden="true" class="h-2 bg-border">
+              <div class:list={['h-full', name === 'Burned' ? 'bg-accent-secondary' : 'bg-accent']} style={`width: ${(count / largestStage) * 100}%`} />
+            </dd>
+            <dd class="text-right text-text">{count.toLocaleString('en-US')}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+)}

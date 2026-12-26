@@ -2,6 +2,7 @@
 import BaseHead from '../components/BaseHead.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import Reticle from '../components/Reticle.astro';
 import '../styles/global.css';
 
 interface Props {
@@ -37,5 +38,6 @@ const { title, description, image, type, publishedDate, modifiedDate, noindex } 
       <slot />
     </main>
     <Footer />
+    <Reticle />
   </body>
 </html>

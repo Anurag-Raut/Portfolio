@@ -9,7 +9,7 @@ export default defineConfig({
   trailingSlash: 'always',
   markdown: {
     shikiConfig: {
-      theme: 'catppuccin-mocha',
+      theme: 'vesper',
     },
   },
   integrations: [

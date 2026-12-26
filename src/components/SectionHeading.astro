@@ -1,13 +1,17 @@
 ---
 interface Props {
   title: string;
+  ja: string;
   hint?: string;
 }
 
-const { title, hint } = Astro.props;
+const { title, ja, hint } = Astro.props;
 ---
 
 <div class="mb-8 flex items-baseline justify-between gap-4">
-  <h2 class="section-title mb-0">{title}</h2>
+  <div data-reticle class="flex items-baseline gap-3">
+    <h2 class="section-title mb-0">{title}</h2>
+    <span lang="ja" aria-hidden="true" class="whitespace-nowrap font-pixel text-base text-accent">{ja}</span>
+  </div>
   {hint && <span class="section-hint">/ {hint}</span>}
 </div>

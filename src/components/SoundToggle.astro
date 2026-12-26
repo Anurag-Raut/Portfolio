@@ -1,0 +1,97 @@
+---
+---
+
+<button id="sound" type="button" aria-pressed="false" class="fixed bottom-4 left-4 z-40 border border-border bg-canvas px-3 py-2 font-pixel text-xs text-muted hover:border-accent hover:text-text aria-pressed:border-accent aria-pressed:text-accent">
+  <span lang="ja" aria-hidden="true">音</span> Sound <span id="sound-state" aria-hidden="true">off</span>
+</button>
+
+<script>
+  // All sound is original and generated here. It is off until the visitor asks for it, because browsers block it before a click.
+  const button = document.getElementById('sound')!;
+  const state = document.getElementById('sound-state')!;
+  const boot = document.getElementById('boot')!;
+  let context: AudioContext | undefined;
+  let output: GainNode;
+  let noise: AudioBuffer;
+  let bootSounds: GainNode | undefined;
+
+  /** Sends a source through a volume envelope: a fast attack, then a fade to silence. */
+  const envelope = (source: AudioNode, at: number, volume: number, length: number, attack = 0.002, target = output) => {
+    const gain = context!.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(volume, at + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    source.connect(gain).connect(target);
+  };
+  const tone = (at: number, frequency: number, length: number, volume: number, type: OscillatorType = 'square', attack?: number, target?: GainNode) => {
+    const oscillator = new OscillatorNode(context!, { type, frequency });
+    envelope(oscillator, at, volume, length, attack, target);
+    oscillator.start(at);
+    oscillator.stop(at + length);
+  };
+  const hiss = (at: number, frequency: number, length: number, volume: number, target?: GainNode) => {
+    const source = new AudioBufferSourceNode(context!, { buffer: noise, loop: true });
+    envelope(source.connect(new BiquadFilterNode(context!, { type: 'bandpass', frequency })), at, volume, length, undefined, target);
+    source.start(at, Math.random());
+    source.stop(at + length);
+  };
+
+  /** Night train ambience: a low rumble, wheels over rail joints, and slow minor chords. */
+  const startAmbience = () => {
+    const rumble = new AudioBufferSourceNode(context!, { buffer: noise, loop: true });
+    rumble.connect(new BiquadFilterNode(context!, { type: 'lowpass', frequency: 130 })).connect(new GainNode(context!, { gain: 0.35 })).connect(output);
+    rumble.start();
+
+    const chords = [[110, 164.8, 261.6], [87.3, 174.6, 220], [73.4, 146.8, 220], [82.4, 164.8, 196]];
+    let step = 0;
+    const beat = () => {
+      if (context!.state !== 'running') return;
+      const now = context!.currentTime + 0.05;
+      for (const offset of [0, 0.16, 0.62, 0.78]) hiss(now + offset, 420, 0.09, 0.12);
+      if (step % 4 === 0) chords[(step / 4) % chords.length].forEach((frequency) => tone(now, frequency, 7.5, 0.05, 'triangle', 2.5));
+      step++;
+    };
+    beat();
+    setInterval(beat, 1700);
+  };
+
+  button.addEventListener('click', async () => {
+    const on = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(on));
+    state.textContent = on ? 'on' : 'off';
+    if (!on) return context?.suspend();
+
+    if (context) {
+      await context.resume();
+    } else {
+      context = new AudioContext();
+      output = new GainNode(context, { gain: 0.6 });
+      output.connect(context.destination);
+      noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+      noise.getChannelData(0).forEach((_, index, samples) => { samples[index] = Math.random() * 2 - 1; });
+      startAmbience();
+    }
+    dispatchEvent(new Event('replay-boot'));
+  });
+
+  // Boot effects follow the times that the boot screen uses for its animations.
+  addEventListener('boot-play', () => {
+    if (context?.state !== 'running') return;
+    const now = context.currentTime;
+    const time = (element: HTMLElement, name: string) => now + parseFloat(element.style.getPropertyValue(name)) / 1000;
+    bootSounds = new GainNode(context);
+    bootSounds.connect(output);
+    boot.querySelectorAll<HTMLElement>('.command span').forEach((letter) => hiss(time(letter, '--at'), 2600, 0.03, 0.5, bootSounds));
+    boot.querySelectorAll<HTMLElement>('.picture .show').forEach((block) => tone(time(block, '--at'), 880, 0.05, 0.05, 'square', undefined, bootSounds));
+    tone(time(boot, '--start'), 55, 0.5, 0.3, 'sawtooth', undefined, bootSounds);
+    hiss(time(boot, '--glitch'), 1400, 0.2, 0.7, bootSounds);
+  });
+  addEventListener('boot-close', () => bootSounds?.disconnect());
+
+  // A short tick when the pointer reaches a link, a button or a calendar day.
+  document.addEventListener('pointerover', (event) => {
+    const target = (event.target as Element).closest('a, button, [data-note]');
+    if (context?.state !== 'running' || !target || target.contains(event.relatedTarget as Node | null)) return;
+    tone(context.currentTime, 1320, 0.03, 0.025);
+  });
+</script>

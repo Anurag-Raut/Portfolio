@@ -8,6 +8,7 @@ const blog = defineCollection({
     pubDate: z.coerce.date(),
     updatedDate: z.coerce.date().optional(),
     readingTime: z.string(),
+    image: z.string().regex(/^\/[^/].*/, 'Image must be a site-relative public path'),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
   }),

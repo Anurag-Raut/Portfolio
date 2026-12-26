@@ -42,33 +42,60 @@ const formattedUpdated = post.data.updatedDate
   publishedDate={pubDate}
   modifiedDate={updatedDate}
 >
-  <article class="content-wrapper max-w-content">
-    <a href="/blog/" class="back-link">
-      &larr; All writing
-    </a>
-    <div class="metadata mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <span>{formattedDate}</span>
-      <span>· {post.data.readingTime}</span>
-      {formattedUpdated && (
-        <span>(Updated: {formattedUpdated})</span>
-      )}
-    </div>
-    <h1 class="page-title mb-4">{title}</h1>
-    <p class="body-text mb-5">{description}</p>
-    {post.data.tags.length > 0 && (
-      <div class="mb-8 flex flex-wrap gap-2">
-        {post.data.tags.map((tag) => (
-          <span class="tag">{tag}</span>
-        ))}
+  <div class="skyline-backdrop" aria-hidden="true"></div>
+  <article>
+    <header class="cover" style={`--art: url('${post.data.image}')`}>
+      <div class="mx-auto max-w-content px-6">
+        <a href="/blog/" class="back-link">&larr; All writing</a>
+        <h1 class="display-title !text-[clamp(34px,6vw,48px)]">{title}</h1>
+        <div class="metadata mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span lang="ja" aria-hidden="true" class="font-pixel text-sm text-accent">記録</span>
+          <span>{formattedDate}</span>
+          <span>· {post.data.readingTime}</span>
+          {formattedUpdated && (
+            <span>(Updated: {formattedUpdated})</span>
+          )}
+        </div>
+        <p class="body-text mt-4">{description}</p>
+        <div class="mt-5 flex flex-wrap gap-2">
+          {post.data.tags.map((tag) => <span class="tag">{tag}</span>)}
+        </div>
       </div>
-    )}
-    <div class="mb-10 border-t border-border" aria-hidden="true"></div>
+      <div class="mx-auto mt-10 max-w-content px-6" aria-hidden="true"><div class="border-t border-border"></div></div>
+    </header>
 
-    <div class="prose mx-auto max-w-[720px] text-base">
-      <Content />
+    <div class="content-wrapper">
+      <div class="prose mx-auto max-w-[720px] text-base">
+        <Content />
+      </div>
     </div>
   </article>
 </BaseLayout>
+
+<style>
+  /* The project art fills the top of the page in dim red light, and fades out behind the title. The art is 360x158, shown at 4x. */
+  .cover {
+    @apply relative isolate overflow-hidden;
+    padding-top: 150px;
+  }
+  .cover::before {
+    content: '';
+    @apply absolute inset-x-0 top-0;
+    z-index: -1;
+    height: 480px;
+    opacity: 0.22;
+    background: var(--art) center top / 1440px 632px repeat-x, linear-gradient(#98100f 0 28%, #b01217 28% 58%, theme('colors.signal') 58%);
+    background-position: center -50px, 0 0;
+    background-blend-mode: multiply;
+    image-rendering: pixelated;
+    -webkit-mask: linear-gradient(#000 20%, rgb(0 0 0 / 0.3) 60%, transparent);
+    mask: linear-gradient(#000 20%, rgb(0 0 0 / 0.3) 60%, transparent);
+  }
+  @media (max-width: 639px) {
+    .cover { padding-top: 90px; }
+    .cover::before { height: 320px; background-size: 720px 316px, auto; background-position: center -20px, 0 0; }
+  }
+</style>
 
 <script is:inline>
   (async () => {
@@ -93,38 +120,38 @@ const formattedUpdated = post.data.updatedDate
         theme: 'base',
         fontFamily: 'JetBrains Mono, ui-monospace, monospace',
         themeVariables: {
-          background: '#1e1e2e',
-          primaryColor: '#313244',
-          primaryTextColor: '#cdd6f4',
-          primaryBorderColor: '#89b4fa',
-          secondaryColor: '#45475a',
-          secondaryTextColor: '#cdd6f4',
-          tertiaryColor: '#181825',
-          lineColor: '#a6adc8',
-          textColor: '#cdd6f4',
-          mainBkg: '#313244',
-          nodeBorder: '#89b4fa',
-          clusterBkg: '#181825',
-          clusterBorder: '#45475a',
-          edgeLabelBackground: '#1e1e2e',
-          edgeLabelColor: '#cdd6f4',
-          labelBackground: '#313244',
-          labelColor: '#cdd6f4',
-          noteBkgColor: '#45475a',
-          noteTextColor: '#cdd6f4',
-          noteBorderColor: '#89b4fa',
-          actorBkg: '#313244',
-          actorBorder: '#89b4fa',
-          actorTextColor: '#cdd6f4',
-          actorLineColor: '#a6adc8',
-          activationBkgColor: '#45475a',
-          signalColor: '#cdd6f4',
-          signalTextColor: '#cdd6f4',
-          stateBkg: '#313244',
-          stateBorder: '#89b4fa',
-          stateLabelColor: '#cdd6f4',
-          arrowheadColor: '#cdd6f4',
-          commitLabelColor: '#cdd6f4',
+          background: '#0b0b0d',
+          primaryColor: '#3a3432',
+          primaryTextColor: '#e6e1d6',
+          primaryBorderColor: '#ff2e2e',
+          secondaryColor: '#4a4442',
+          secondaryTextColor: '#e6e1d6',
+          tertiaryColor: '#1a1919',
+          lineColor: '#a39d92',
+          textColor: '#e6e1d6',
+          mainBkg: '#3a3432',
+          nodeBorder: '#ff2e2e',
+          clusterBkg: '#1a1919',
+          clusterBorder: '#4a4442',
+          edgeLabelBackground: '#0b0b0d',
+          edgeLabelColor: '#e6e1d6',
+          labelBackground: '#3a3432',
+          labelColor: '#e6e1d6',
+          noteBkgColor: '#4a4442',
+          noteTextColor: '#e6e1d6',
+          noteBorderColor: '#ff2e2e',
+          actorBkg: '#3a3432',
+          actorBorder: '#ff2e2e',
+          actorTextColor: '#e6e1d6',
+          actorLineColor: '#a39d92',
+          activationBkgColor: '#4a4442',
+          signalColor: '#e6e1d6',
+          signalTextColor: '#e6e1d6',
+          stateBkg: '#3a3432',
+          stateBorder: '#ff2e2e',
+          stateLabelColor: '#e6e1d6',
+          arrowheadColor: '#e6e1d6',
+          commitLabelColor: '#e6e1d6',
         },
       });
       targets.forEach((target, i) => {

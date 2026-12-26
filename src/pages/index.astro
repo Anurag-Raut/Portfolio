@@ -1,8 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import BootScreen from '../components/BootScreen.astro';
+import SoundToggle from '../components/SoundToggle.astro';
 import Hero from '../components/Hero.astro';
 import Projects from '../components/Projects.astro';
 import Experience from '../components/Experience.astro';
+import GitHubActivity from '../components/GitHubActivity.astro';
+import WaniKaniActivity from '../components/WaniKaniActivity.astro';
 import About from '../components/About.astro';
 import WritingPreview from '../components/WritingPreview.astro';
 import { siteConfig } from '../data/site';
@@ -12,9 +16,13 @@ import { siteConfig } from '../data/site';
   title={siteConfig.title}
   description={siteConfig.description}
 >
+  <BootScreen />
+  <SoundToggle />
   <Hero />
   <Projects />
   <Experience />
+  <GitHubActivity />
+  <WaniKaniActivity />
   <About />
   <WritingPreview />
 </BaseLayout>

@@ -5,14 +5,18 @@ const github = socialLinks.find((link) => link.name === 'GitHub');
 const linkedin = socialLinks.find((link) => link.name === 'LinkedIn');
 ---
 
-<section class="content-wrapper pt-16 sm:pb-14">
-  <div class="border-l-2 border-accent pl-5 sm:pl-6">
-    <h1 class="display-title tracking-tight">{siteConfig.name}</h1>
-    <p class="mt-3 font-mono text-base text-accent-secondary">Software Engineer</p>
+<div class="hero-band">
+  <div class="mx-auto max-w-content px-6 pb-40 pt-14 sm:pt-20">
+    <h1 class="display-title">{siteConfig.name}</h1>
+    <p class="mt-3 font-pixel text-base uppercase tracking-widest text-text">
+      Software Engineer <span lang="ja" aria-hidden="true" class="ml-2 whitespace-nowrap tracking-normal">電脳技師</span>
+    </p>
   </div>
-  <p class="body-text mt-6">
+</div>
+<section class="content-wrapper !pt-8">
+  <p class="body-text">
     Full-stack development with React, React Native, and Node.js, plus systems programming in
-    C++ and Go. Based in {siteConfig.location} &mdash; open to remote opportunities.
+    C++ and Go. Based in <s aria-hidden="true" class="decoration-accent decoration-2">LENG</s> {siteConfig.location.toUpperCase()}. Open to remote opportunities.
   </p>
   <div class="mt-8 flex flex-wrap items-center gap-3">
     <a href="/#projects" class="primary-link">

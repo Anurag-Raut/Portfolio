@@ -11,6 +11,8 @@
     @apply bg-canvas text-text font-sans antialiased;
     font-size: 16px;
     line-height: 1.6;
+    /* Faint CRT scanlines */
+    background-image: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px);
   }
   h1, h2, h3 { line-height: 1.15; }
   ::selection { @apply bg-accent/30 text-text; }
@@ -22,10 +24,11 @@
 
 @layer components {
   .content-wrapper { @apply mx-auto max-w-content px-6; padding-top: 56px; padding-bottom: 56px; }
-  .section-title { @apply font-semibold text-text; font-size: 24px; }
+  .section-title { @apply font-display font-bold uppercase tracking-wide text-text; font-size: 28px; }
+  .section-title::before { content: ''; @apply mr-3 inline-block bg-accent; width: 0.4em; height: 0.7em; }
   .section-hint { @apply font-mono text-xs text-muted; }
-  .display-title { @apply font-bold text-text; font-size: clamp(40px, 7vw, 48px); }
-  .page-title { @apply font-bold text-text; font-size: clamp(30px, 5vw, 32px); }
+  .display-title { @apply font-display font-bold uppercase text-text; font-size: clamp(48px, 9vw, 68px); line-height: 1; }
+  .page-title { @apply font-display font-bold uppercase tracking-wide text-text; font-size: clamp(34px, 6vw, 40px); }
   .heading-3 { @apply text-xl font-semibold text-text; }
   .body-text { @apply text-muted; max-width: 75ch; }
   .metadata { @apply font-mono uppercase tracking-wide text-muted; font-size: 12px; }
@@ -36,13 +39,33 @@
   .project-cta { @apply items-center gap-2 rounded border border-accent px-4 py-2 font-semibold text-accent hover:bg-accent hover:text-canvas; font-size: 14px; }
   .text-link { @apply text-accent underline decoration-border underline-offset-4 hover:decoration-accent; }
   .back-link { @apply mb-6 inline-block text-sm text-muted hover:text-accent; }
-  .card { @apply rounded-lg border border-border bg-surface; }
-  .tag { @apply inline-block rounded-full border border-border px-2.5 py-0.5 text-xs text-muted; }
+  .card { @apply border border-t-8 border-border border-t-accent bg-surface; }
+  .tag { @apply inline-block border border-border bg-canvas px-2 py-0.5 font-mono text-xs text-muted; }
   .btn-primary { @apply inline-block rounded bg-accent px-4 py-2 text-sm font-medium text-canvas hover:bg-accent-secondary; }
   .grid-card { @apply relative flex h-full flex-col overflow-hidden; }
   .grid-card-image { @apply aspect-[16/9] shrink-0 overflow-hidden border-b border-border bg-surface; }
   .grid-card-image img { @apply block h-full w-full object-cover; }
   .grid-card-body { @apply flex flex-1 flex-col p-5 sm:p-6; }
+  /* A menu panel: thin outline with a thick bar on top. `.plate` is its label. */
+  .panel { @apply border border-t-8 border-accent bg-surface p-4 sm:p-5; }
+  .plate { @apply inline-block bg-text px-3 font-pixel text-sm uppercase tracking-widest text-canvas; }
+  /* Flat red bands with a black skyline. The art is 960x90 and is shown at exactly 3x. */
+  .hero-band {
+    background:
+      url('/images/skyline.png') center bottom / 2880px 270px no-repeat,
+      linear-gradient(#98100f 0 28%, #b01217 28% 58%, theme('colors.signal') 58%);
+    image-rendering: pixelated;
+  }
+  /* The same skyline in faint red light, fixed behind the blog pages */
+  .skyline-backdrop {
+    @apply pointer-events-none fixed inset-x-0 bottom-0 bg-accent/10;
+    height: 270px;
+    z-index: -1;
+    -webkit-mask: url('/images/skyline.png') center bottom / 2880px 270px repeat-x;
+    mask: url('/images/skyline.png') center bottom / 2880px 270px repeat-x;
+    image-rendering: pixelated;
+  }
+  .hazard { height: 10px; background: repeating-linear-gradient(-45deg, theme('colors.accent') 0 10px, theme('colors.canvas') 10px 20px); }
   .stretched-link::after { content: ''; position: absolute; inset: 0; }
   .skip-link { @apply sr-only; }
   .skip-link:focus { @apply fixed left-3 top-3 z-50 rounded border border-border bg-canvas px-3 py-2 text-sm text-accent; }
@@ -64,18 +87,27 @@
 }
 
 .prose {
-  --tw-prose-body: #cdd6f4; --tw-prose-headings: #cdd6f4; --tw-prose-links: #cba6f7;
-  --tw-prose-bold: #cdd6f4; --tw-prose-code: #b4befe; --tw-prose-quote-borders: #313244;
-  --tw-prose-bullets: #a6adc8; --tw-prose-hr: #313244; --tw-prose-th-borders: #313244;
-  --tw-prose-td-borders: #313244; --tw-prose-quotes: #cdd6f4; --tw-prose-counters: #a6adc8;
-  --tw-prose-captions: #a6adc8; --tw-prose-lead: #a6adc8;
+  --tw-prose-body: #e6e1d6; --tw-prose-headings: #e6e1d6; --tw-prose-links: #ff2e2e;
+  --tw-prose-bold: #e6e1d6; --tw-prose-code: #0bade0; --tw-prose-quote-borders: #3a3432;
+  --tw-prose-bullets: #a39d92; --tw-prose-hr: #3a3432; --tw-prose-th-borders: #3a3432;
+  --tw-prose-td-borders: #3a3432; --tw-prose-quotes: #e6e1d6; --tw-prose-counters: #a39d92;
+  --tw-prose-captions: #a39d92; --tw-prose-lead: #a39d92;
 }
-.prose pre { @apply overflow-x-auto rounded-lg border border-border p-4 font-mono text-sm; }
+.prose { counter-reset: diagram; }
+.prose h2 { @apply font-display text-[28px] font-bold uppercase tracking-wide; }
+.prose h2::before { content: ''; @apply mr-3 inline-block bg-accent; width: 0.4em; height: 0.7em; }
+.prose h3 { @apply font-display text-[22px] font-bold tracking-wide; }
+.prose blockquote { @apply border-l-4 border-accent bg-surface px-5 py-1 not-italic; }
+.prose pre { @apply overflow-x-auto border border-t-4 border-border p-4 font-mono text-sm; }
 .prose code::before, .prose code::after { content: none; }
-.prose .mermaid { @apply my-6 overflow-x-auto rounded-lg border border-border bg-canvas p-4 text-center; }
+/* Diagrams are numbered plates: 図 means figure */
+.prose .mermaid { @apply my-8 overflow-x-auto border border-t-8 border-accent bg-surface p-4 text-center; counter-increment: diagram; }
+.prose .mermaid::before { content: '図 ' counter(diagram, decimal-leading-zero); @apply mb-4 block w-fit bg-text px-3 font-pixel text-sm text-canvas; }
 .prose .mermaid svg { max-width: 100%; height: auto; margin: 0 auto; }
 
 @media (max-width: 639px) {
+  html { scroll-padding-top: 7rem; }
   .content-wrapper { padding-top: 40px; padding-bottom: 40px; }
   .section-hint { display: none; }
+  .hero-band { background-size: 1920px 180px, auto; }
 }

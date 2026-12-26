@@ -1,0 +1,67 @@
+---
+---
+
+<div id="reticle" aria-hidden="true"></div>
+
+<script>
+  // Four corner brackets that glide to the item under the mouse and lock onto it.
+  // Links, buttons, cards, panels, diagrams and calendar days are items. Anything else becomes one with `data-reticle`.
+  const reticle = document.getElementById('reticle')!;
+  let target: Element | null = null;
+
+  const place = () => {
+    if (!target) return;
+    const { left, top, width, height } = target.getBoundingClientRect();
+    const gap = target.matches('.card, .panel, .mermaid') ? 8 : 5;
+    reticle.style.translate = `${left - gap}px ${top - gap}px`;
+    reticle.style.width = `${width + gap * 2}px`;
+    reticle.style.height = `${height + gap * 2}px`;
+    reticle.style.setProperty('--corner', `${Math.min(14, Math.max(5, height / 3))}px`);
+  };
+
+  document.addEventListener('pointerover', (event) => {
+    if (event.pointerType === 'touch') return;
+    const element = event.target as Element;
+    // A stretched link covers its whole card, so the card is the item.
+    const next = element.closest('[data-note], [data-reticle], a:not(.stretched-link), button') ?? element.closest('.card, .panel, .mermaid');
+    // The thin gaps between calendar days keep the last day selected.
+    if (next === target || element.matches('.calendar-days')) return;
+    // Glide between items, but appear directly on the first one.
+    reticle.classList.toggle('glide', Boolean(target && next));
+    target = next;
+    reticle.classList.toggle('on', Boolean(target));
+    reticle.classList.toggle('above-header', Boolean(target?.closest('header.sticky')));
+    place();
+  });
+  document.documentElement.addEventListener('pointerleave', () => {
+    target = null;
+    reticle.classList.remove('on');
+  });
+  // Follow the item without a delay when the page moves.
+  const follow = () => {
+    reticle.classList.remove('glide');
+    place();
+  };
+  addEventListener('scroll', follow, { passive: true });
+  addEventListener('resize', follow);
+</script>
+
+<style>
+  #reticle {
+    @apply pointer-events-none invisible fixed left-0 top-0 z-30;
+    --bracket: theme('colors.text') 0 var(--corner), transparent var(--corner) calc(100% - var(--corner)), theme('colors.text') calc(100% - var(--corner));
+    background:
+      linear-gradient(to right, var(--bracket)) top / 100% 1px,
+      linear-gradient(to right, var(--bracket)) bottom / 100% 1px,
+      linear-gradient(to bottom, var(--bracket)) left / 1px 100%,
+      linear-gradient(to bottom, var(--bracket)) right / 1px 100%;
+    background-repeat: no-repeat;
+  }
+  #reticle.on { @apply visible; }
+  #reticle.above-header { z-index: 45; }
+  @media (prefers-reduced-motion: no-preference) {
+    #reticle.glide { transition: translate 140ms ease-out, width 140ms ease-out, height 140ms ease-out; }
+    #reticle.on:not(.glide) { animation: lock 140ms ease-out; }
+  }
+  @keyframes lock { from { scale: 1.15; opacity: 0; } }
+</style>

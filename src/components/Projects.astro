@@ -1,16 +1,15 @@
 ---
 import { getCollection } from 'astro:content';
+import SectionHeading from './SectionHeading.astro';
 
 const allHome = (await getCollection('projects', ({ data }) => !data.draft && data.showOnHome))
   .sort((a, b) => a.data.order - b.data.order);
-const featured = allHome.slice(0, 3);
+const featured = allHome.slice(0, 6);
 ---
 
 <section id="projects" class="content-wrapper border-t border-border">
-  <div class="mb-8">
-    <h2 class="section-title">Selected projects</h2>
-  </div>
-  <div class="space-y-6">
+  <SectionHeading title="Selected projects" ja="作品" />
+  <div class="grid gap-6 sm:grid-cols-2">
     {featured.map((project) => (
       <article class="card compact-project relative overflow-hidden">
         {project.data.image && (

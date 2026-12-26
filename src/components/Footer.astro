@@ -1,14 +1,17 @@
 ---
 import { siteConfig, socialLinks, sponsorLinks } from '../data/site';
+import SectionHeading from './SectionHeading.astro';
+
 const github = socialLinks.find((link) => link.name === 'GitHub');
 const linkedin = socialLinks.find((link) => link.name === 'LinkedIn');
 const year = new Date().getFullYear();
 ---
 
-<footer id="contact" class="border-t border-border bg-surface">
+<footer id="contact" class="bg-surface">
+  <div class="hazard" aria-hidden="true"></div>
   <div class="content-wrapper">
-    <h2 class="section-title">Contact</h2>
-    <p class="body-text mt-4">I'm open to new opportunities and interesting projects. The fastest way to reach me is email.</p>
+    <SectionHeading title="Contact" ja="連絡" />
+    <p class="body-text">I'm open to new opportunities and interesting projects. The fastest way to reach me is email.</p>
     <div class="mt-6 flex flex-wrap gap-3">
       <a href={`mailto:${siteConfig.email}`} class="primary-link">{siteConfig.email}</a>
       {github && <a href={github.url} target="_blank" rel="noopener noreferrer" class="secondary-link">GitHub</a>}
@@ -18,6 +21,13 @@ const year = new Date().getFullYear();
     <div class="mt-4 flex flex-wrap gap-3">
       {sponsorLinks.map((link) => <a href={link.url} target="_blank" rel="noopener noreferrer" class="secondary-link">{link.name}</a>)}
     </div>
-    <p class="metadata mt-12">© {year} {siteConfig.name}</p>
+    <div class="mt-12 border-t border-border pt-6">
+      <p class="font-pixel text-sm tracking-widest text-accent">Remember our promise.</p>
+      <p class="body-text mt-2 text-sm">
+        The style of this site is a fan tribute to <a href="https://rose-engine.org/" target="_blank" rel="noopener noreferrer" class="text-link">SIGNALIS by rose-engine</a>.
+        The art and sound here are original. This site is not affiliated with the studio.
+      </p>
+      <p class="metadata mt-6">© {year} {siteConfig.name}</p>
+    </div>
   </div>
 </footer>

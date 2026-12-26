@@ -4,10 +4,10 @@ import SectionHeading from './SectionHeading.astro';
 ---
 
 <section id="experience" class="content-wrapper border-t border-border">
-  <SectionHeading title="Experience" hint="background" />
+  <SectionHeading title="Experience" ja="経歴" hint="background" />
   <div class="border-l-2 border-border pl-5 sm:pl-6">
     {experience.map((job) => (
-      <div class="pb-8">
+      <div data-reticle class="mb-8">
         <div class="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
           <h3 class="heading-3">{job.role}{job.company && <span class="text-muted"> · {job.company}</span>}</h3>
           <p class="metadata">{job.period}</p>

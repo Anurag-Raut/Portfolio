@@ -6,9 +6,10 @@ interface Props {
   slug: string;
   tags: string[];
   readingTime: string;
+  image: string;
 }
 
-const { title, description, pubDate, slug, tags, readingTime } = Astro.props;
+const { title, description, pubDate, slug, tags, readingTime, image } = Astro.props;
 
 const formattedDate = new Intl.DateTimeFormat('en', {
   year: 'numeric',
@@ -17,19 +18,14 @@ const formattedDate = new Intl.DateTimeFormat('en', {
 }).format(pubDate);
 ---
 
-<article class="border-b border-border py-6 first:border-t">
-  <a href={`/blog/${slug}/`} class="block hover:text-accent">
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
-      <h2 class="heading-3">{title}</h2>
-      <p class="metadata">{formattedDate} · {readingTime}</p>
+<article class="card relative overflow-hidden sm:grid sm:grid-cols-[260px_1fr]">
+  <img src={image} alt="" width="1440" height="632" loading="lazy" decoding="async" class="aspect-[16/7] h-full w-full border-b border-border object-cover sm:aspect-auto sm:border-b-0 sm:border-r" />
+  <div class="p-5 sm:p-6">
+    <p class="metadata">{formattedDate} · {readingTime}</p>
+    <h2 class="heading-3 mt-2"><a href={`/blog/${slug}/`} class="stretched-link hover:text-accent">{title}</a></h2>
+    <p class="body-text mt-2 text-sm">{description}</p>
+    <div class="mt-4 flex flex-wrap gap-2">
+      {tags.map((tag) => <span class="tag">{tag}</span>)}
     </div>
-  <p class="body-text mt-2 mb-3">{description}</p>
-  {tags.length > 0 && (
-    <div class="flex flex-wrap gap-2">
-      {tags.map((tag) => (
-        <span class="metadata">#{tag}</span>
-      ))}
-    </div>
-  )}
-  </a>
+  </div>
 </article>

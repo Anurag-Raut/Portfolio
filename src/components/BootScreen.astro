@@ -1,0 +1,223 @@
+---
+import { getCollection } from 'astro:content';
+import { siteConfig } from '../data/site';
+
+const projects = await getCollection('projects', ({ data }) => !data.draft);
+const posts = await getCollection('blog', ({ data }) => !data.draft);
+const version = Astro.generator.replace('Astro v', '');
+const serial = `${new Date().toISOString().slice(2, 10)}-P${projects.length}-A${posts.length}-ANURAG-RAUT`;
+
+const command = `ssh ${new URL(siteConfig.url).host}`;
+// Type at an uneven speed, with a longer pause after a space or ".".
+let clock = 40;
+const letters = [...command].map((letter, index) => {
+  const at = clock;
+  clock += 24 + ((index * 37) % 30) + (/[ .]/.test(letter) ? 70 : 0);
+  return { letter, at };
+});
+
+// All times are in milliseconds. The picture stays for a moment after the last rows, then the exit scan starts.
+const tear = clock + 120;
+const start = tear + 130;
+const times = { emblem: start, title: start + 200, system: start + 360, launch: start + 520, serial: start + 620, memory: start + 700, glitch: start + 800, rows: start + 940 };
+const length = 2500;
+const at = (time: number) => `--at: ${time}ms`;
+
+const rows = [['Frontend', 'React, React Native'], ['Backend', 'Node.js'], ['Systems', 'C++, Go'], ['Persona', 'ANURAG']];
+
+// The emblem, a flame. R = red, C = cyan.
+const flame = ['.....R.....', '....RR.....', '....RRR....', '..R.RRRR...', '..RRRRRR.R.', '.RRRRCRRRR.', '.RRRCCRRRR.', 'RRRRCCCRRRR', 'RRRCCCCCRRR', 'RRRCC.CCRRR', '.RRCC.CCRR.', '..RRC.CRR..', '...RR.RR...'];
+const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
+---
+
+<!--
+  Boot sequence on an old tube monitor: a typed ssh command, then the system screen in blocks, one picture tear,
+  and a red beam that scans it away to show the page. It takes three seconds.
+  Hidden unless the script below runs, so the page never depends on JavaScript.
+-->
+<div id="boot" aria-hidden="true" data-length={length} style={`--start: ${start}ms; --glitch: ${times.glitch}ms`}>
+  <div class="tube">
+    <p class="command" style={`--tear: ${tear}ms`}>{letters.map(({ letter, at: time }) => <span style={at(time)}>{letter}</span>)}</p>
+
+    {crosses.map(({ x, y }) => <span class:list={['cross show', { covered: x === 40 }]} style={`left: ${x}%; top: ${y}%; ${at(start)}`}>+</span>)}
+
+    <div class="picture">
+      <div class="title">
+        <div class="emblem" style={at(times.emblem)}>
+          <svg viewBox="0 0 11 13" shape-rendering="crispEdges">
+            {flame.flatMap((row, y) => [...row].map((cell, x) => cell !== '.' && <rect x={x} y={y} width="1" height="1" class={cell === 'R' ? 'fill-accent' : 'fill-accent-secondary'} />))}
+          </svg>
+          <p>RTR<i>P</i></p>
+        </div>
+        <p class="sparks show" style={at(times.title)}><span>+</span><span>+</span><span>+</span></p>
+        <p class="kanji show" style={at(times.title)} lang="ja">退役複製体</p>
+      </div>
+
+      <div class="show" style={at(times.system)}>
+        <p>A<b>*</b> KERNEL {version} PORTFOLIO-BETRIEBSSYSTEM</p>
+        <p>FULL-STACK-/SYSTEMS SOFTWARE ENGINEER</p>
+        <p>Location: <b>「<span class="struck" style={at(times.glitch)}>LENG</span> <span class="show" style={at(times.rows)}>{siteConfig.location.toUpperCase()}」</span></b></p>
+      </div>
+      <p class="show gap" style={at(times.launch)}>Starte A<b>*</b> System…</p>
+      <p class="show gap" style={at(times.memory)}>MEM TEST 「{projects.length} projects」 <span class="ok" style={at(times.rows)}>OK</span></p>
+      <div class="show" style={at(times.rows)}>
+        {rows.map(([key, value]) => <p class="flex"><span class="w-[7em]">{key}</span>: {value}</p>)}
+      </div>
+      <p class="show serial" style={at(times.serial)}>{serial}</p>
+    </div>
+
+    <!-- Strips of the picture that land in the wrong place when it tears -->
+    <p class="strip strip-kanji" lang="ja">退役複製体</p>
+    <p class="strip strip-system">BETRIEBSSYSTEM</p>
+    <p class="strip strip-name">RTRP</p>
+
+    <div class="glass"></div>
+  </div>
+  <div class="beam"></div>
+</div>
+
+<script is:inline>
+  // Play the boot sequence once per visit, and never for people who prefer reduced motion.
+  // The sound button sends `replay-boot` to play it again.
+  (() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const boot = document.getElementById('boot');
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchmove'];
+
+    // The animations wait up to 600 ms for the pixel font, so the kanji do not change shape halfway.
+    const play = () => {
+      if (boot.classList.contains('on')) return;
+      let closed = false;
+      const close = () => {
+        if (closed) return;
+        closed = true;
+        events.forEach((name) => removeEventListener(name, close));
+        boot.classList.add('play', 'off');
+        setTimeout(() => boot.classList.remove('on', 'play', 'off'), 550);
+        dispatchEvent(new Event('boot-close'));
+      };
+      boot.classList.add('on');
+      events.forEach((name) => addEventListener(name, close, { passive: true }));
+      const font = document.fonts.load('16px DotGothic16', 'ssh退役複製体').catch(() => {});
+      Promise.race([font, new Promise((resolve) => setTimeout(resolve, 600))]).then(() => {
+        if (closed) return;
+        boot.classList.add('play');
+        dispatchEvent(new Event('boot-play'));
+        setTimeout(close, Number(boot.dataset.length));
+      });
+    };
+    addEventListener('replay-boot', play);
+
+    try {
+      if (sessionStorage.getItem('booted')) return;
+      sessionStorage.setItem('booted', '1');
+    } catch {
+      return;
+    }
+    if (!location.hash) play();
+  })();
+</script>
+
+<style>
+  #boot { display: none; }
+  #boot.on { @apply fixed inset-0 z-50 block bg-black; }
+  /* The exit: a red beam scans down the screen, and the page is there behind it */
+  #boot.off { @apply pointer-events-none; animation: scan-away 550ms cubic-bezier(0.45, 0, 0.35, 1) both; }
+  .beam { @apply absolute inset-x-0 top-0 hidden h-full; background: linear-gradient(to bottom, #fff 0 1px, theme('colors.accent') 1px 4px, rgb(255 46 46 / 0.28) 4px, transparent 110px); }
+  #boot.off .beam { @apply block; animation: beam 550ms cubic-bezier(0.45, 0, 0.35, 1) both; }
+  #boot:not(.play) * { animation-play-state: paused !important; }
+
+  /* Everything is sized from the screen. The lit area is an ellipse that the screen cuts off, like a bulging tube. */
+  .tube {
+    @apply relative h-full overflow-hidden whitespace-nowrap font-pixel text-white;
+    font-size: clamp(12px, min(1.9vw, 3.2vh), 44px);
+    line-height: 1.2;
+    background: radial-gradient(ellipse 64% 60% at center, #130c0d 0%, #0d0809 98%, #000 100%);
+    /* Colour fringes: the red and blue beams do not quite meet */
+    text-shadow: 0.05em 0 0 rgb(255 46 46 / 0.55), -0.05em 0 0 rgb(11 173 224 / 0.35), 0 0 0.35em rgb(255 255 255 / 0.35);
+  }
+
+  .command {
+    @apply absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2;
+    letter-spacing: 0.3em;
+    white-space: pre;
+    animation: tear 130ms steps(1) var(--tear) forwards;
+  }
+  .command span { @apply relative; animation: show 1ms linear var(--at) both; }
+  /* Each letter carries its own block cursor, which leaves a red afterglow */
+  .command span::after { content: ''; @apply absolute left-full top-0 h-[1.1em] w-[0.55em]; animation: cursor 260ms linear var(--at) both; }
+
+  .picture { @apply absolute left-[11%] top-[23%]; animation: slip 110ms steps(1) var(--glitch); }
+  .picture b { @apply font-normal text-accent; }
+  /* The old location is crossed out before the real one appears */
+  .struck { @apply relative; animation: dim 1ms linear var(--at) forwards; }
+  .struck::after { content: ''; @apply absolute -inset-x-[0.15em] top-1/2 h-[0.1em] origin-left bg-white; animation: strike 120ms steps(4) var(--at) backwards; }
+  .title { @apply flex items-center; gap: 0.7em; margin-bottom: 0.4em; }
+  .emblem { @apply flex flex-col items-center text-accent; animation: wipe-up 160ms steps(6) var(--at) both; }
+  .emblem svg { height: 2.7em; }
+  .emblem p { @apply font-bold; font-size: 1.25em; line-height: 1; letter-spacing: 0.08em; transform: skewX(-14deg); }
+  .emblem i { @apply not-italic text-accent-secondary; }
+  .sparks { @apply flex flex-col text-accent; line-height: 1.15; }
+  .sparks span:nth-child(2) { margin-left: 1.3em; }
+  .kanji { font-size: 3.4em; line-height: 1.1; }
+  .gap { margin-top: 1.2em; }
+  .serial { margin-top: 2.6em; }
+  .cross { @apply absolute text-white/30; }
+  .cross.covered { animation: show 1ms linear var(--at) both, hide 1ms linear calc(var(--start) + 360ms) forwards; }
+
+  /* Displaced strips flash white, then burn out in red */
+  .strip { @apply absolute; animation: burn 480ms linear var(--glitch) both; }
+  .strip-kanji { left: 26%; top: 41%; font-size: 3.4em; line-height: 1.1; clip-path: inset(62% 0 22% 0); }
+  .strip-system { right: 1%; top: 49%; clip-path: inset(30% 0 25% 0); }
+  .strip-name { left: 7%; top: 60%; clip-path: inset(40% 0 0 0); }
+
+  /* Scanlines, an uneven brightness and the dark edge of the glass */
+  .glass {
+    @apply pointer-events-none absolute inset-0;
+    background: repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.45) 0 1px, transparent 1px 3px);
+    box-shadow: inset 0 0 18vmin 3vmin rgb(0 0 0 / 0.75);
+    animation: flicker 90ms steps(2) infinite;
+  }
+
+  .show { animation: show 1ms linear var(--at) both, cool 260ms linear var(--at) backwards; }
+  .ok { @apply opacity-30; animation: show 1ms linear var(--at) backwards; }
+
+  @media (max-width: 639px) {
+    .picture { @apply left-[7%]; }
+    .kanji, .strip-kanji { font-size: 2.6em; }
+    .cross, .strip-system { @apply hidden; }
+  }
+
+  @keyframes scan-away { from { clip-path: inset(0); } to { clip-path: inset(100% 0 0); } }
+  @keyframes beam { from { transform: none; } to { transform: translateY(100%); } }
+  @keyframes strike { from { transform: scaleX(0); } }
+  @keyframes dim { to { color: rgb(255 46 46 / 0.5); } }
+  @keyframes show { from { opacity: 0; } }
+  @keyframes hide { to { opacity: 0; } }
+  @keyframes cool { from { text-shadow: 0.12em 0.05em 0 theme('colors.accent'), -0.08em 0 0 theme('colors.accent'), 0 0 0.8em theme('colors.accent'); } }
+  @keyframes wipe-up { from { clip-path: inset(100% -0.5em 0 -0.5em); } to { clip-path: inset(0 -0.5em); } }
+  @keyframes cursor {
+    0%, 10% { background: #fff; }
+    11% { background: theme('colors.accent'); }
+    100% { background: transparent; }
+  }
+  /* The command stretches and slips vertically, then the screen clears */
+  @keyframes tear {
+    0% { clip-path: inset(35% -1em -1em -1em); scale: 1 1.7; text-shadow: 0 0.35em 0 theme('colors.accent'); }
+    45% { clip-path: inset(-1em -1em 30% -1em); scale: 1; text-shadow: 0 0.25em 0 theme('colors.accent'); }
+    100% { visibility: hidden; }
+  }
+  /* A strip through the title goes missing, and the picture shifts for a moment */
+  @keyframes slip {
+    0% { clip-path: polygon(0 0, 100% 0, 100% 3%, 0 3%, 0 9%, 100% 9%, 100% 100%, 0 100%); translate: 0.15em 0; }
+    55% { clip-path: none; translate: -0.1em 0; }
+    100% { translate: 0; }
+  }
+  @keyframes burn {
+    from { opacity: 0; }
+    1%, 16% { opacity: 1; color: #fff; }
+    17% { opacity: 0.85; color: theme('colors.accent'); }
+    to { opacity: 0; color: theme('colors.accent'); }
+  }
+  @keyframes flicker { 50% { opacity: 0.93; } }
+</style>
