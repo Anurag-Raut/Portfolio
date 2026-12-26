@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import SoundToggle from '../../components/SoundToggle.astro';
 import BlogCard from '../../components/BlogCard.astro';
 import { getCollection } from 'astro:content';
 
@@ -12,6 +13,7 @@ const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
   title="Writing | Anurag Raut"
   description="Thoughts on software engineering, systems programming, competitive programming, and project walkthroughs by Anurag Raut."
 >
+  <SoundToggle song="blog" />
   <div class="hero-band">
     <div class="mx-auto max-w-content px-6 pb-40 pt-14 sm:pt-20">
       <h1 class="display-title">Writing</h1>

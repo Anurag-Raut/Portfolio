@@ -1,7 +1,11 @@
 ---
-// "Train Ride" by 1000 Eyes and Cicada Sirens, from the label's own upload. YouTube plays it, so the site holds no copy.
-const train = 'NXrFXgwFDgM';
-const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&controls=0&disablekb=1&playsinline=1&rel=0&iv_load_policy=3&enablejsapi=1`;
+// Songs of the SIGNALIS soundtrack, from the uploads of the label and the composer. YouTube plays them, so the site holds no copy.
+const songs = {
+  home: { video: 'NXrFXgwFDgM', name: 'Train Ride' },
+  blog: { video: 'h9a0UCuFQpM', name: '3000 Cycles' },
+};
+const { video, name } = songs[Astro.props.song as keyof typeof songs];
+const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&controls=0&disablekb=1&playsinline=1&rel=0&iv_load_policy=3&enablejsapi=1`;
 ---
 
 <!--
@@ -12,9 +16,9 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&contr
   <button id="sound" type="button" aria-pressed="false" class="border border-border bg-canvas px-3 hover:border-accent hover:text-text aria-pressed:border-accent aria-pressed:text-accent">
     <span lang="ja" aria-hidden="true">音</span> Sound <span id="sound-state" aria-hidden="true">off</span>
   </button>
-  <div id="deck" data-player={player} class="items-center gap-3 border border-border bg-[#0d0809] pr-3 [&:not([hidden])]:flex" hidden>
+  <div id="deck" data-player={player} data-name={name} class="items-center gap-3 border border-border bg-[#0d0809] pr-3 [&:not([hidden])]:flex" hidden>
     <div id="deck-screen" class="h-9 w-9 overflow-hidden bg-black"></div>
-    <a href={`https://www.youtube.com/watch?v=${train}`} target="_blank" rel="noopener noreferrer" title="Train Ride by 1000 Eyes and Cicada Sirens, on YouTube" class="text-text hover:text-accent">TRAIN RIDE</a>
+    <a href={`https://www.youtube.com/watch?v=${video}`} target="_blank" rel="noopener noreferrer" title={`${name}, from the SIGNALIS soundtrack, on YouTube`} class="text-text hover:text-accent">{name.toUpperCase()}</a>
     <div id="deck-tape" class="hidden grid-cols-[repeat(12,5px)] gap-0.5 sm:grid" aria-hidden="true">{Array.from({ length: 12 }, () => <i class="h-2 bg-border" />)}</div>
     <span id="deck-time" class="hidden sm:inline">0:00</span>
     <button id="deck-play" type="button" class="w-9 text-left text-accent hover:text-text">Pause</button>
@@ -26,7 +30,8 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&contr
   // Sound is off until the visitor asks for it. The browser remembers the choice for the next visit.
   const button = document.getElementById('sound')!;
   const state = document.getElementById('sound-state')!;
-  const boot = document.getElementById('boot')!;
+  const boot = document.getElementById('boot'); // Only on the home page
+  const booting = () => boot?.classList.contains('on') && !boot.classList.contains('off'); // The song waits for its end
   const deck = document.getElementById('deck')!;
   const [deckTime, deckScreen, deckTape, deckPlay] = ['time', 'screen', 'tape', 'play'].map((name) => document.getElementById(`deck-${name}`)!);
   let context: AudioContext | undefined;
@@ -158,16 +163,16 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&contr
   let playing = false;
   const command = (func: string, ...args: unknown[]) => video?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), 'https://www.youtube-nocookie.com');
 
-  /** Shows the row and starts the track, when the boot screen is gone. */
-  const playTrain = () => {
+  /** Shows the row and starts the song. */
+  const playSong = () => {
     if (video || button.getAttribute('aria-pressed') !== 'true') return;
     video = document.createElement('iframe');
-    Object.assign(video, { src: deck.dataset.player, title: 'Train Ride, from the SIGNALIS soundtrack', allow: 'autoplay; encrypted-media', className: 'pointer-events-none h-[200px] w-[200px] origin-top-left scale-[0.18]', tabIndex: -1 });
+    Object.assign(video, { src: deck.dataset.player, title: `${deck.dataset.name}, from the SIGNALIS soundtrack`, allow: 'autoplay; encrypted-media', className: 'pointer-events-none h-[200px] w-[200px] origin-top-left scale-[0.18]', tabIndex: -1 });
     video.addEventListener('load', () => video?.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), 'https://www.youtube-nocookie.com'));
     deckScreen.replaceChildren(video);
     deck.hidden = false;
   };
-  const stopTrain = () => {
+  const stopSong = () => {
     video?.remove();
     video = undefined;
     deck.hidden = true;
@@ -208,18 +213,18 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&contr
     const on = button.getAttribute('aria-pressed') !== 'true';
     show(on);
     if (!on) {
-      stopTrain();
+      stopSong();
       return context?.suspend();
     }
     if (!context) setUp();
     await context!.resume();
     dispatchEvent(new Event('replay-boot'));
-    if (!boot.classList.contains('on')) playTrain(); // No boot screen with reduced motion
+    if (!booting()) playSong();
   });
 
   /** Plays the boot effects at the times that the boot screen uses. It can join late, and then skips what is over. */
   const bootEffects = () => {
-    if (context?.state !== 'running' || !boot.classList.contains('play')) return;
+    if (context?.state !== 'running' || !boot?.classList.contains('play')) return;
     const now = context.currentTime - (performance.now() - Number(boot.dataset.began)) / 1000;
     const time = (element: HTMLElement, name: string) => now + parseFloat(element.style.getPropertyValue(name)) / 1000;
     const over = (at: number) => at < context!.currentTime - 0.03;
@@ -252,7 +257,7 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&contr
       bootSounds.gain.setTargetAtTime(0, now + 0.05, 0.7);
       relay(now, 0.16);
     }
-    if (!waiting) playTrain(); // A blocked player would not start by itself later
+    if (!waiting) playSong(); // A blocked player would not start by itself later
   });
 
   // The calendar sends the times, in ms, of the letters that it types. No times means that its note is gone.
@@ -281,7 +286,7 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&contr
       if (!waiting || context!.state !== 'running') return;
       waiting = false;
       gestures.forEach((name) => removeEventListener(name, wake));
-      if (boot.classList.contains('on') && !boot.classList.contains('off')) bootEffects(); else playTrain();
+      if (booting()) bootEffects(); else playSong();
     });
     gestures.forEach((name) => addEventListener(name, wake));
     wake();

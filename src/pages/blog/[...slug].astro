@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import SoundToggle from '../../components/SoundToggle.astro';
 import { getCollection, type CollectionEntry } from 'astro:content';
 
 export async function getStaticPaths() {
@@ -42,6 +43,7 @@ const formattedUpdated = post.data.updatedDate
   publishedDate={pubDate}
   modifiedDate={updatedDate}
 >
+  <SoundToggle song="blog" />
   <div class="gate-backdrop" aria-hidden="true"></div>
   <article>
     <header class="cover" style={`--art: url('${post.data.image}')`}>
