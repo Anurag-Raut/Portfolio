@@ -178,6 +178,9 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
     deck.hidden = true;
   };
 
+  // The promise in the footer starts everything again. The song comes back from its beginning after the boot screen.
+  addEventListener('reboot', stopSong);
+
   addEventListener('message', (event) => {
     if (!video || event.source !== video.contentWindow || typeof event.data !== 'string') return;
     const { info } = JSON.parse(event.data);
