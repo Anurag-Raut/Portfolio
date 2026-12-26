@@ -5,7 +5,7 @@ import tailwind from '@astrojs/tailwind';
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://anuragraut.dev',
+  site: 'https://www.anuragroute.com',
   trailingSlash: 'always',
   markdown: {
     shikiConfig: {

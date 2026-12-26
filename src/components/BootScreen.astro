@@ -7,7 +7,7 @@ const posts = await getCollection('blog', ({ data }) => !data.draft);
 const version = Astro.generator.replace('Astro v', '');
 const serial = `${new Date().toISOString().slice(2, 10)}-P${projects.length}-A${posts.length}-ANURAG-RAUT`;
 
-const command = `ssh ${new URL(siteConfig.url).host}`;
+const command = `ssh ${new URL(siteConfig.url).host.replace('www.', '')}`;
 // A block cursor blinks once, then the keys come in pairs of letters: one when a heavy key goes down, and one when it
 // comes up. The cursor runs up to three cells ahead, and the letters catch up at the space. There the cursor tears and
 // stays dark for a moment.
@@ -40,7 +40,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   and a dark moment that lifts in coarse steps to show the page. It takes about three seconds.
   Hidden unless the script below runs, so the page never depends on JavaScript.
 -->
-<div id="boot" aria-hidden="true" data-length={length} style={`--start: ${start}ms; --glitch: ${times.glitch}ms`}>
+<div id="boot" aria-hidden="true" data-nosnippet data-length={length} style={`--start: ${start}ms; --glitch: ${times.glitch}ms`}>
   <div class="tube">
     <p class="command" style={`--tear: ${tear}ms`}><i style={`--end: ${clock}ms; --cells: ${command.length}`} />{letters.map(({ letter, at: time, time: hold, down, lead, cursor }) => <span class={cursor} data-key={down || undefined} style={`${at(time)}; --hold: ${hold}ms; --lead: ${lead}`}>{letter}</span>)}</p>
 

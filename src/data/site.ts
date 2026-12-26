@@ -3,12 +3,12 @@ export const siteConfig = {
   title: 'Anurag Raut | Software Engineer',
   description:
     'Software engineer in Mumbai building full-stack products with React, React Native, and Node.js, plus low-level systems in C++ and Go.',
-  url: 'https://anuragraut.dev',
+  url: 'https://www.anuragroute.com',
   email: 'anurag.raut.86@gmail.com',
   phone: '+91 9561401105',
   location: 'Mumbai, India',
   twitter: 'https://twitter.com/AnuragRaut86',
-  ogImage: '/og-image.svg',
+  ogImage: '/og-image.png',
 };
 
 export const socialLinks = [

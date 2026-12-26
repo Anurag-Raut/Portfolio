@@ -20,7 +20,7 @@ Your blog has an admin portal at `/admin` powered by Decap CMS. This lets you wr
 1. Go to GitHub → Settings → Developer settings → OAuth Apps → New OAuth App
 2. Fill in:
    - **Application name:** Blog Admin | Anurag Raut
-   - **Homepage URL:** `https://anuragraut.dev` (your domain)
+   - **Homepage URL:** `https://www.anuragroute.com` (your domain)
    - **Authorization callback URL:** `https://decap-oauth.anuragraut.workers.dev/callback`
 3. Click "Register application"
 4. Note your **Client ID**

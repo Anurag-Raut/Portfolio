@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /404
 
-Sitemap: https://anuragraut.dev/sitemap-index.xml
+Sitemap: https://www.anuragroute.com/sitemap-index.xml
