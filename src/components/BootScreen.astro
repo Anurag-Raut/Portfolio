@@ -76,6 +76,8 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
     <p class="strip strip-system">BETRIEBSSYSTEM</p>
     <p class="strip strip-name">RTRP</p>
 
+    <p class="wake"><span></span>Press any key</p>
+
     <div class="glass"></div>
   </div>
 </div>
@@ -114,19 +116,33 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
     };
     addEventListener('replay-boot', play);
 
+    // Browsers block sound on a new page until a key, a click or a tap. When the visitor left the sound on, the boot
+    // waits for that, so that it plays with its sound. After six seconds it starts without.
+    const playWithSound = () => {
+      try { if (localStorage.getItem('sound') !== 'on') return play(); } catch { return play(); }
+      boot.classList.add('on', 'hold');
+      const begin = () => {
+        if (!boot.classList.contains('hold')) return;
+        boot.classList.remove('on', 'hold');
+        play();
+      };
+      addEventListener('sound-ready', begin, { once: true });
+      setTimeout(begin, 6000);
+    };
+
     // The promise in the footer links to #reboot, from any page. It starts everything again,
     // and the desert forgets the figure that failed.
-    const reboot = () => {
+    const reboot = (start) => {
       if (location.hash !== '#reboot') return false;
       history.replaceState(null, '', location.pathname);
       try { localStorage.removeItem('traveler'); } catch { /* No storage: there is nothing to forget */ }
       scrollTo({ top: 0, behavior: 'instant' });
       dispatchEvent(new Event('reboot'));
-      play();
+      start();
       return true;
     };
-    addEventListener('hashchange', reboot);
-    if (reboot()) return;
+    addEventListener('hashchange', () => reboot(play));
+    if (reboot(playWithSound)) return;
 
     const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
     try {
@@ -135,7 +151,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
     } catch {
       return;
     }
-    if (reloaded || !location.hash) play();
+    if (reloaded || !location.hash) playWithSound();
   })();
 </script>
 
@@ -173,6 +189,12 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   .command .dark::after { @apply hidden; }
   /* The cursor that waits before the first key, and blinks once more after the last one */
   .command i { background: #fff; box-shadow: 0 0.12em 0 #b00; animation: wait 170ms steps(1) both, wait-end 150ms steps(1) var(--end) forwards; }
+
+  /* Only while the boot waits for a key. It appears late, so it never shows in a browser that allows sound at once. */
+  .wake { @apply absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-[0.6em]; letter-spacing: 0.2em; }
+  #boot.hold .wake { @apply flex; animation: show 1ms linear 500ms both; animation-play-state: running !important; }
+  .wake span { @apply h-[0.96em] w-[0.54em] bg-white; }
+  #boot.hold .wake span { animation: blink 1s steps(1) infinite; animation-play-state: running !important; }
 
   .picture { @apply absolute left-[11%] top-[23%]; animation: slip 110ms steps(1) var(--glitch); }
   .picture b { @apply font-normal text-accent; }
@@ -219,6 +241,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   @keyframes strike { from { transform: scaleX(0); } }
   @keyframes dim { to { color: rgb(255 46 46 / 0.5); } }
   @keyframes show { from { opacity: 0; } }
+  @keyframes blink { 50% { opacity: 0; } }
   @keyframes hide { to { opacity: 0; } }
   @keyframes cool { from { text-shadow: 0.12em 0.05em 0 theme('colors.accent'), -0.08em 0 0 theme('colors.accent'), 0 0 0.8em theme('colors.accent'); } }
   @keyframes wipe-up { from { clip-path: inset(100% -0.5em 0 -0.5em); } to { clip-path: inset(0 -0.5em); } }

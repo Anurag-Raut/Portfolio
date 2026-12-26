@@ -281,7 +281,9 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&contr
       waiting = false;
       removeEventListener('pointerdown', wake);
       removeEventListener('keydown', wake);
-      if (boot.classList.contains('on')) bootEffects(); else playTrain();
+      if (boot.classList.contains('hold')) dispatchEvent(new Event('sound-ready'));
+      else if (boot.classList.contains('on')) bootEffects();
+      else playTrain();
     });
     addEventListener('pointerdown', wake);
     addEventListener('keydown', wake);
