@@ -1,19 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="344" viewBox="0 0 1440 344" fill="#0b0b0d">
-  <!-- Gate: two slabs, a heavy lintel and a thin crossbar -->
-  <path d="M806 22 964 26 965 62 958 70 960 330H914L912 70H856L854 330H808L812 70 805 60Z" />
-  <path d="M850 82 916 84V93L850 91Z" />
-  <!-- Leaning stones, lower with distance from the gate -->
-  <path d="M772 196 806 186 830 330H788Z" />
-  <path d="M726 244 768 241 772 330H728Z" />
-  <path d="M676 272 716 264 722 330H680Z" />
-  <path d="M610 296 646 288 652 330H606Z" />
-  <path d="M900 236 930 230V330H898Z" />
-  <path d="M968 186 1016 183 1022 330H966Z" />
-  <path d="M1034 222 1076 219 1078 330H1036Z" />
-  <path d="M1092 250 1128 245 1142 330H1100Z" />
-  <path d="M1164 268 1208 264 1212 330H1168Z" />
-  <path d="M1236 312 1244 298 1284 312V330H1236Z" />
-  <path d="M1280 306 1326 299 1330 330H1284Z" />
-  <!-- Mound -->
-  <path d="M560 344 600 318 668 308 740 300 800 288H1030L1090 300 1160 314 1300 320 1360 344Z" />
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="300" viewBox="0 0 620 300">
+  <!-- A stone gate seen from the side, far away. Darker faces point to the viewer. -->
+  <g opacity="0.55">
+    <g fill="#260709">
+      <path d="M377 104 393 102V280H375Z" />
+      <path d="M411 98 432 95V280H411Z" />
+      <path d="M371 80 426 66V98L371 107Z" />
+      <path d="M392 114 412 111V117L392 119Z" />
+    </g>
+    <g fill="#0b0b0d">
+      <path d="M432 95H471L473 280H432Z" />
+      <path d="M426 66 480 69 479 95 474 99 426 98Z" />
+      <!-- Leaning stones -->
+      <path d="M340 222 358 218 364 280H342Z" />
+      <path d="M306 240 326 237 330 280H308Z" />
+      <path d="M268 256 288 252 292 280H268Z" />
+      <path d="M488 204 510 200 518 280H488Z" />
+      <path d="M530 228 552 226 554 280H532Z" />
+      <path d="M568 248 588 244 594 280H570Z" />
+      <path d="M200 280 270 272 350 266H520L580 272 620 276V280Z" />
+    </g>
+  </g>
 </svg>
