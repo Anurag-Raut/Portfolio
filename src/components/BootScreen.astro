@@ -8,19 +8,23 @@ const version = Astro.generator.replace('Astro v', '');
 const serial = `${new Date().toISOString().slice(2, 10)}-P${projects.length}-A${posts.length}-ANURAG-RAUT`;
 
 const command = `ssh ${new URL(siteConfig.url).host}`;
-// Type at an uneven speed, with a longer pause after a space or ".".
-let clock = 40;
+// A block cursor blinks once, then the keys come at an uneven speed. The cursor runs up to three cells ahead of the
+// letters, and they catch up at the space. There the cursor tears and stays dark for a moment.
+const space = command.indexOf(' ');
+let clock = 260;
 const letters = [...command].map((letter, index) => {
   const at = clock;
-  clock += 24 + ((index * 37) % 30) + (/[ .]/.test(letter) ? 70 : 0);
-  return { letter, at };
+  const time = 46 + ((index * 37) % 34) + (index === space ? 90 : 0);
+  const lead = index < space ? index + 1 : index === space + 1 ? 1 : 1 + ((index * 7) % 3);
+  clock += time;
+  return { letter, at, time, lead: Math.min(lead, command.length - index), cursor: index === space ? 'dark' : index === space - 1 ? 'torn' : 'runs' };
 });
 
 // All times are in milliseconds. The picture stays for a moment after the last rows, then the exit scan starts.
-const tear = clock + 120;
+const tear = clock + 230;
 const start = tear + 130;
-const times = { emblem: start, title: start + 200, system: start + 360, launch: start + 520, serial: start + 620, memory: start + 700, glitch: start + 800, rows: start + 940 };
-const length = 2500;
+const times = { emblem: start, title: start + 160, system: start + 280, launch: start + 400, serial: start + 480, memory: start + 540, glitch: start + 640, rows: start + 760 };
+const length = start + 1150;
 const at = (time: number) => `--at: ${time}ms`;
 
 const rows = [['Frontend', 'React, React Native'], ['Backend', 'Node.js'], ['Systems', 'C++, Go'], ['Persona', 'ANURAG']];
@@ -32,12 +36,12 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
 
 <!--
   Boot sequence on an old tube monitor: a typed ssh command, then the system screen in blocks, one picture tear,
-  and a red beam that scans it away to show the page. It takes three seconds.
+  and a red beam that scans it away to show the page. It takes about three and a half seconds.
   Hidden unless the script below runs, so the page never depends on JavaScript.
 -->
 <div id="boot" aria-hidden="true" data-length={length} style={`--start: ${start}ms; --glitch: ${times.glitch}ms`}>
   <div class="tube">
-    <p class="command" style={`--tear: ${tear}ms`}>{letters.map(({ letter, at: time }) => <span style={at(time)}>{letter}</span>)}</p>
+    <p class="command" style={`--tear: ${tear}ms`}><i style={`--end: ${clock}ms; --cells: ${command.length}`} />{letters.map(({ letter, at: time, time: hold, lead, cursor }) => <span class={cursor} style={`${at(time)}; --hold: ${hold}ms; --lead: ${lead}`}>{letter}</span>)}</p>
 
     {crosses.map(({ x, y }) => <span class:list={['cross show', { covered: x === 40 }]} style={`left: ${x}%; top: ${y}%; ${at(start)}`}>+</span>)}
 
@@ -143,9 +147,15 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
     white-space: pre;
     animation: tear 130ms steps(1) var(--tear) forwards;
   }
-  .command span { @apply relative; animation: show 1ms linear var(--at) both; }
-  /* Each letter carries its own block cursor, which leaves a red afterglow */
-  .command span::after { content: ''; @apply absolute left-full top-0 h-[1.1em] w-[0.55em]; animation: cursor 260ms linear var(--at) both; }
+  /* A letter arrives in red light and cools down to white */
+  .command span { @apply relative; animation: show 1ms linear var(--at) both, letter 150ms linear var(--at) backwards; }
+  /* One cell is 0.8em wide. The cursor stands in a cell ahead until the next key, then leaves a dark red afterglow. */
+  .command span::after, .command i { content: ''; @apply absolute top-[0.02em] h-[0.98em] w-[0.54em]; left: calc(var(--lead, 0) * 0.8em); }
+  .command .runs::after { animation: cursor var(--hold) steps(1) var(--at) both, afterglow 130ms linear calc(var(--at) + var(--hold)) forwards; }
+  .command .torn::after { @apply w-[1.2em]; background: linear-gradient(to top right, transparent 46%, #fff 47% 55%, #7a0000 56%); animation: torn 170ms linear var(--at) both; }
+  .command .dark::after { @apply hidden; }
+  /* The cursor that waits before the first key, and blinks once more after the last one */
+  .command i { background: #fff; box-shadow: 0 0.12em 0 #b00; animation: wait 260ms steps(1) both, wait-end 230ms steps(1) var(--end) forwards; }
 
   .picture { @apply absolute left-[11%] top-[23%]; animation: slip 110ms steps(1) var(--glitch); }
   .picture b { @apply font-normal text-accent; }
@@ -196,11 +206,12 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   @keyframes hide { to { opacity: 0; } }
   @keyframes cool { from { text-shadow: 0.12em 0.05em 0 theme('colors.accent'), -0.08em 0 0 theme('colors.accent'), 0 0 0.8em theme('colors.accent'); } }
   @keyframes wipe-up { from { clip-path: inset(100% -0.5em 0 -0.5em); } to { clip-path: inset(0 -0.5em); } }
-  @keyframes cursor {
-    0%, 10% { background: #fff; }
-    11% { background: theme('colors.accent'); }
-    100% { background: transparent; }
-  }
+  @keyframes letter { from { color: #ff9a86; background: #5c0000; } }
+  @keyframes cursor { from { background: #fff; } to { background: transparent; } }
+  @keyframes afterglow { from { background: #6a0000; } to { background: transparent; } }
+  @keyframes torn { from, 40% { opacity: 1; } 41% { opacity: 0.45; } to { opacity: 0; } }
+  @keyframes wait { from { opacity: 0; } 30% { opacity: 1; } to { opacity: 0; } }
+  @keyframes wait-end { from { opacity: 0; } 45% { opacity: 1; translate: calc(var(--cells) * 0.8em) 0; } to { opacity: 1; translate: calc(var(--cells) * 0.8em) 0; } }
   /* The command stretches and slips vertically, then the screen clears */
   @keyframes tear {
     0% { clip-path: inset(35% -1em -1em -1em); scale: 1 1.7; text-shadow: 0 0.35em 0 theme('colors.accent'); }

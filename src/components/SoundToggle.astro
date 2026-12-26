@@ -19,10 +19,12 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
   let context: AudioContext | undefined;
   let output: GainNode;
   let noise: AudioBuffer;
+  let keyPress: AudioBuffer;
   let bootSounds: GainNode | undefined;
+  let noteSounds: GainNode | undefined;
 
   /** Sends a source through a volume envelope: a fast attack, then a fade to silence. */
-  const envelope = (source: AudioNode, at: number, volume: number, length: number, attack = 0.002, target = output) => {
+  const envelope = (source: AudioNode, at: number, volume: number, length: number, attack = 0.002, target: AudioNode = output) => {
     const gain = context!.createGain();
     gain.gain.setValueAtTime(0, at);
     gain.gain.linearRampToValueAtTime(volume, at + attack);
@@ -38,19 +40,58 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
     oscillator.start(at);
     oscillator.stop(at + length);
   };
-  const hiss = (at: number, frequency: number, length: number, volume: number, target?: GainNode, Q = 1) => {
+  const hiss = (at: number, frequency: number, length: number, volume: number, target?: AudioNode, Q = 1) => {
     const source = new AudioBufferSourceNode(context!, { buffer: noise, loop: true });
     envelope(source.connect(new BiquadFilterNode(context!, { type: 'bandpass', frequency, Q })), at, volume, length, undefined, target);
     source.start(at, Math.random());
     source.stop(at + length);
   };
 
-  /** A heavy key: the press, then the quieter release. */
-  const key = (at: number, volume: number, target?: GainNode) => {
-    hiss(at, 2700, 0.025, volume, target);
-    hiss(at, 420, 0.05, volume * 0.8, target);
-    hiss(at + 0.08, 1900, 0.02, volume * 0.4, target);
+  /**
+   * A key of an old metal keyboard: a sharp click that makes the case ring, a small bounce, and the release.
+   * It is drawn once as a waveform, and each press plays it at a slightly different speed.
+   */
+  const drawKey = () => {
+    const rate = context!.sampleRate;
+    const buffer = context!.createBuffer(1, rate * 0.25, rate);
+    const samples = buffer.getChannelData(0);
+    const rings = [[42, 0.13, 0.05], [245, 0.1, 0.03], [1040, 0.05, 0.03], [1440, 0.045, 0.025], [1880, 0.05, 0.02], [2430, 0.055, 0.018], [3050, 0.04, 0.014]];
+    for (const [start, volume] of [[0, 1], [0.03, 0.12], [0.085, 0.5]]) {
+      for (let index = Math.floor(start * rate); index < samples.length; index++) {
+        const time = index / rate - start;
+        samples[index] += volume * (Math.random() * 2 - 1) * Math.exp(-time / 0.0016);
+        for (const [frequency, level, decay] of rings) samples[index] += volume * level * Math.sin(2 * Math.PI * frequency * time) * Math.exp(-time / decay);
+      }
+    }
+    return buffer;
   };
+  const key = (at: number, volume: number, target = output) => {
+    const source = new AudioBufferSourceNode(context!, { buffer: keyPress, playbackRate: 0.94 + Math.random() * 0.12 });
+    source.connect(new BiquadFilterNode(context!, { type: 'lowpass', frequency: 5200 })).connect(new GainNode(context!, { gain: volume })).connect(target);
+    source.start(at);
+  };
+
+  /**
+   * The machine room behind the boot screen: a deep, uneven drone, a thin motor whine and the ticks of data.
+   * It is faint while the command is typed, and it rises when the system starts.
+   */
+  const machineRoom = (at: number, start: number, end: number, target: GainNode) => {
+    const level = new GainNode(context!, { gain: 0 });
+    level.gain.setValueAtTime(0, at);
+    level.gain.linearRampToValueAtTime(0.3, at + 0.15);
+    level.gain.setValueAtTime(0.3, start);
+    level.gain.linearRampToValueAtTime(1.7, start + 0.5);
+    level.connect(new BiquadFilterNode(context!, { type: 'lowpass', frequency: 1100 })).connect(target);
+    const source = new AudioBufferSourceNode(context!, { buffer: noise, loop: true });
+    // Narrow bands of noise swell and fade by themselves, like fans that are out of step.
+    const bands = [[34, 6, 1.9], [47, 8, 1.7], [70, 11, 1], [92, 13, 1.1], [137, 10, 0.5], [188, 9, 0.4], [240, 7, 0.25], [350, 3, 0.1], [490, 6, 0.1], [900, 1.5, 0.04]];
+    for (const [frequency, Q, gain] of bands) source.connect(new BiquadFilterNode(context!, { type: 'bandpass', frequency, Q })).connect(new GainNode(context!, { gain })).connect(level);
+    source.start(at);
+    source.stop(end);
+    for (const [frequency, volume] of [[690, 0.011], [1380, 0.005], [2790, 0.004]]) tone(start, [frequency / 3, frequency], end - start + 1, volume, 'sine', 0.5, target);
+    for (let time = start + 0.3; time < end; time += 0.06 + Math.random() * 0.09) hiss(time, 1500 + Math.random() * 2500, 0.014, 0.014, target, 3);
+  };
+
   /** A relay that falls shut in a metal cabinet. */
   const relay = (at: number, volume: number, target?: GainNode) => {
     tone(at, [110, 55], 0.22, volume, 'sine', undefined, target);
@@ -58,8 +99,10 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
     hiss(at, 5300, 0.02, volume * 0.5, target);
   };
   /** The head of an old drive that searches for data. */
-  const seek = (at: number, volume: number, target?: GainNode) => {
-    for (let time = 0; time < 0.26; time += 0.03 + Math.random() * 0.035) hiss(at + time, 230 + Math.random() * 170, 0.045, volume, target, 4);
+  const seek = (at: number, volume: number, target: GainNode) => {
+    const muffled = new BiquadFilterNode(context!, { type: 'lowpass', frequency: 600 });
+    muffled.connect(target);
+    for (let time = 0; time < 0.26; time += 0.03 + Math.random() * 0.035) hiss(at + time, 230 + Math.random() * 170, 0.045, volume, muffled, 4);
   };
 
   const setUp = () => {
@@ -67,6 +110,7 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
     output = new GainNode(context, { gain: 0.7 });
     noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
     noise.getChannelData(0).forEach((_, index, samples) => { samples[index] = Math.random() * 2 - 1; });
+    keyPress = drawKey();
     // The empty hall: a dark echo that fades over three seconds.
     const echo = context.createBuffer(2, context.sampleRate * 3, context.sampleRate);
     for (const channel of [0, 1]) echo.getChannelData(channel).forEach((_, index, samples) => { samples[index] = (Math.random() * 2 - 1) * (1 - index / samples.length) ** 4; });
@@ -108,14 +152,11 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
     const target = bootSounds = new GainNode(context);
     target.connect(output);
 
-    boot.querySelectorAll<HTMLElement>('.command span').forEach((letter) => key(time(letter, '--at'), 0.45, target));
-    // The machine wakes up: a relay, a room hum, and a motor that spins up to a thin whine.
+    boot.querySelectorAll<HTMLElement>('.command span').forEach((letter) => key(time(letter, '--at'), 0.7, target));
+    machineRoom(now, start, now + Number(boot.dataset.length) / 1000 + 1, target);
     relay(start - 0.13, 0.9, target);
     relay(start + 0.05, 0.35, target);
-    tone(start - 0.1, [62], 4, 0.16, 'triangle', 0.5, target);
-    tone(start, [190, 700], 4, 0.022, 'sawtooth', 0.6, target);
-    tone(start, [760, 2800], 4, 0.007, 'sine', 0.6, target);
-    boot.querySelectorAll<HTMLElement>('.picture .show').forEach((block) => seek(time(block, '--at'), 0.3, target));
+    boot.querySelectorAll<HTMLElement>('.picture .show').forEach((block) => seek(time(block, '--at'), 0.2, target));
     hiss(time(boot, '--glitch'), 900, 0.16, 0.6, target);
     relay(time(boot, '--glitch'), 0.6, target);
   });
@@ -134,9 +175,18 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
     playTrain();
   });
 
-  // A key when the pointer reaches a link, a button or a calendar day, and a relay when it is pressed.
+  // The calendar sends the times, in ms, of the letters that it types. No times means that its note is gone.
+  addEventListener('note-type', (event) => {
+    noteSounds?.disconnect();
+    if (context?.state !== 'running') return;
+    noteSounds = new GainNode(context);
+    noteSounds.connect(output);
+    for (const time of (event as CustomEvent<number[]>).detail) key(context.currentTime + time / 1000, 0.16, noteSounds);
+  });
+
+  // A key when the pointer reaches a link or a button, and a relay when it is pressed.
   document.addEventListener('pointerover', (event) => {
-    const target = (event.target as Element).closest('a, button, [data-note]');
+    const target = (event.target as Element).closest('a, button');
     if (context?.state !== 'running' || !target || target.contains(event.relatedTarget as Node | null)) return;
     key(context.currentTime, 0.1);
   });

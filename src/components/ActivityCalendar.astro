@@ -40,6 +40,7 @@ const levelColors = ['bg-border', 'bg-accent/30', 'bg-accent/50', 'bg-accent/75'
   /**
    * Fills the note like a small terminal readout: a plate with the date, typed lines, and a gauge of the activity level.
    * The lines are typed letter by letter, like on a typewriter. 観測 means observation.
+   * Returns the time of each letter, in ms.
    */
   const typeNote = (date: string, lines: string[], secret: string[], level: number) => {
     const plate = element('div', 'note-plate');
@@ -48,6 +49,7 @@ const levelColors = ['bg-border', 'bg-accent/30', 'bg-accent/50', 'bg-accent/75'
     for (let step = 1; step <= 4; step++) gauge.append(element('i', step <= level ? 'lit' : ''));
     note.replaceChildren(plate, gauge);
     let clock = 220;
+    const times: number[] = [];
     for (const line of [...lines, ...secret]) {
       const row = element('p', secret.includes(line) ? 'secret-line' : 'note-line');
       if (secret.includes(line)) clock += 400;
@@ -57,18 +59,29 @@ const levelColors = ['bg-border', 'bg-accent/30', 'bg-accent/50', 'bg-accent/75'
         letter.textContent = character;
         letter.style.cssText = `--at: ${clock}ms; --time: ${time}ms`;
         row.append(letter);
+        if (character !== ' ') times.push(clock);
         clock += time;
       });
       note.append(row);
     }
+    return times;
   };
+
+  // The sound button listens to this, and plays a key for each letter.
+  const sendTimes = (detail: number[]) => dispatchEvent(new CustomEvent('note-type', { detail }));
+  const hide = () => {
+    note.remove();
+    sendTimes([]);
+  };
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   document.querySelectorAll<HTMLElement>('.calendar-days').forEach((calendar) => {
     calendar.addEventListener('pointerover', (event) => {
       const day = event.target as HTMLElement;
-      if (!day.dataset.note) return note.remove();
+      if (!day.dataset.note) return hide();
       const [date, ...lines] = day.dataset.note.split('\n');
-      typeNote(date, lines, day.dataset.secret?.split('\n') ?? [], Number(day.dataset.level));
+      const times = typeNote(date, lines, day.dataset.secret?.split('\n') ?? [], Number(day.dataset.level));
+      sendTimes(still.matches ? [] : times);
       document.body.append(note);
     });
     calendar.addEventListener('pointermove', (event) => {
@@ -76,7 +89,7 @@ const levelColors = ['bg-border', 'bg-accent/30', 'bg-accent/50', 'bg-accent/75'
       const top = Math.min(event.clientY + 18, innerHeight - note.offsetHeight - 12);
       note.style.translate = `${Math.max(12, left)}px ${top}px`;
     });
-    calendar.addEventListener('pointerleave', () => note.remove());
+    calendar.addEventListener('pointerleave', hide);
   });
 </script>
 
@@ -105,7 +118,7 @@ const levelColors = ['bg-border', 'bg-accent/30', 'bg-accent/50', 'bg-accent/75'
     .note-gauge i:nth-child(2) { animation-delay: 260ms; }
     .note-gauge i:nth-child(3) { animation-delay: 340ms; }
     .note-gauge i:nth-child(4) { animation-delay: 420ms; }
-    .day-note p span { @apply relative; animation: note-letter 1ms linear var(--at) backwards; }
+    .day-note p span { @apply relative; animation: note-letter 1ms linear var(--at) backwards, note-cool 160ms linear var(--at) backwards; }
     .day-note p span::after { content: ''; @apply absolute left-full top-[10%] ml-px h-4/5 w-[0.5em]; animation: note-cursor var(--time) linear var(--at); }
     .day-note p:last-child span:last-child::after { animation: note-blink 900ms steps(1) var(--at) infinite; }
   }
@@ -116,6 +129,8 @@ const levelColors = ['bg-border', 'bg-accent/30', 'bg-accent/50', 'bg-accent/75'
     100% { scale: 1; }
   }
   @keyframes note-letter { from { opacity: 0; } }
+  /* A letter arrives in red light and cools down */
+  @keyframes note-cool { from { color: #ff9a86; background: #5c0000; } }
   @keyframes note-cursor { from, to { background: theme('colors.text'); } }
   @keyframes note-blink { 0% { background: theme('colors.text'); } 50% { background: transparent; } }
 </style>
