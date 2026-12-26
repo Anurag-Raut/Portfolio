@@ -1,0 +1,29 @@
+---
+interface Props {
+  /** The first one is shown when the page opens. */
+  years: string[];
+  /** What the years belong to, for screen readers. */
+  label: string;
+}
+
+const { years, label } = Astro.props;
+---
+
+<!-- Inside a `.panel`, this shows only the elements whose `data-year` is the chosen year. -->
+{years.length > 1 && (
+  <div role="group" aria-label={`Year of ${label}`} class="mb-5 flex flex-wrap gap-1.5 font-pixel text-xs">
+    {years.map((year, index) => (
+      <button type="button" data-pick={year} aria-pressed={index === 0 ? 'true' : 'false'} class="border border-border px-2.5 py-1.5 text-muted hover:border-accent hover:text-text aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-canvas">
+        {year}
+      </button>
+    ))}
+  </div>
+)}
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-pick]').forEach((button) => button.addEventListener('click', () => {
+    const panel = button.closest('.panel')!;
+    panel.querySelectorAll<HTMLElement>('[data-pick]').forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+    panel.querySelectorAll<HTMLElement>('[data-year]').forEach((part) => { part.hidden = part.dataset.year !== button.dataset.pick; });
+  }));
+</script>

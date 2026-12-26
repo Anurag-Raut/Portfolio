@@ -1,6 +1,7 @@
 ---
 import ActivityCalendar from './ActivityCalendar.astro';
 import SectionHeading from './SectionHeading.astro';
+import YearPicker from './YearPicker.astro';
 
 type Assignment = {
   data: { srs_stage: number; started_at: string | null; passed_at: string | null; burned_at: string | null };
@@ -43,9 +44,12 @@ async function getProgress() {
     }
   }
 
-  // 52 full weeks plus the current week, starting on a Sunday.
+  // Every day from the start of the first year until today.
   const today = new Date(toDate(Date.now()));
-  const length = 52 * 7 + today.getUTCDay() + 1;
+  const thisYear = today.getUTCFullYear();
+  const latestLength = 52 * 7 + today.getUTCDay() + 1; // 52 full weeks plus the current week
+  const firstYear = Math.min(thisYear, ...[...counts.keys()].map((date) => Number(date.slice(0, 4))));
+  const length = Math.max(latestLength, (today.getTime() - Date.UTC(firstYear, 0, 1)) / 86_400_000 + 1);
   const days = Array.from({ length }, (_, index) => {
     const date = new Date(today.getTime() - (length - 1 - index) * 86_400_000).toISOString().slice(0, 10);
     const kinds = Object.entries(counts.get(date) ?? {}).filter(([, amount]) => amount > 0);
@@ -61,7 +65,13 @@ async function getProgress() {
     return alone ? { ...day, secret: ['I tried.', 'Perhaps, this is hell.'] } : day;
   });
 
-  return { level: user.data.level as number, items, days: calendar };
+  const toCalendar = (year: string, list: typeof calendar) => ({ year, days: list, total: list.reduce((sum, { count }) => sum + count, 0) });
+  const earlier = Array.from({ length: thisYear - firstYear }, (_, index) => String(thisYear - 1 - index));
+  const calendars = [
+    toCalendar('Latest', calendar.slice(-latestLength)),
+    ...earlier.map((year) => toCalendar(year, calendar.filter(({ date }) => date.startsWith(year)))),
+  ];
+  return { level: user.data.level as number, items, calendars };
 }
 
 // Without a token, or if WaniKani is down, the section is left out so the deploy still works.
@@ -94,8 +104,13 @@ const largestStage = Math.max(1, ...stages.map(({ count }) => count));
         <span class="plate">Study log</span>
         <p class="text-sm text-muted">Level <span class="mx-1 font-display text-3xl font-bold leading-none text-accent">{progress.level}</span> of 60</p>
       </div>
-      <ActivityCalendar days={progress.days} label="WaniKani calendar: items learned, passed or burned on each day of the last year" />
-      <p class="metadata mt-4">Items learned, passed or burned per day</p>
+      <YearPicker years={progress.calendars.map(({ year }) => year)} label="WaniKani activity" />
+      {progress.calendars.map(({ year, days, total }) => (
+        <div data-year={year} hidden={year !== 'Latest'}>
+          <ActivityCalendar days={days} label={`WaniKani calendar: items learned, passed or burned on each day of ${year === 'Latest' ? 'the last 12 months' : year}`} />
+          <p class="metadata mt-4">{total.toLocaleString('en-US')} items learned, passed or burned {year === 'Latest' ? 'in 12 months' : `in ${year}`}</p>
+        </div>
+      ))}
 
       <dl class="mt-6 space-y-2 border-t border-border pt-5 font-mono text-xs">
         {stages.map(({ name, count }) => (
