@@ -8,23 +8,24 @@ const version = Astro.generator.replace('Astro v', '');
 const serial = `${new Date().toISOString().slice(2, 10)}-P${projects.length}-A${posts.length}-ANURAG-RAUT`;
 
 const command = `ssh ${new URL(siteConfig.url).host}`;
-// A block cursor blinks once, then the keys come at an uneven speed. The cursor runs up to three cells ahead of the
-// letters, and they catch up at the space. There the cursor tears and stays dark for a moment.
+// A block cursor blinks once, then the keys come in pairs of letters: one when a heavy key goes down, and one when it
+// comes up. The cursor runs up to three cells ahead, and the letters catch up at the space. There the cursor tears and
+// stays dark for a moment.
 const space = command.indexOf(' ');
-let clock = 260;
+let clock = 170;
 const letters = [...command].map((letter, index) => {
   const at = clock;
-  const time = 46 + ((index * 37) % 34) + (index === space ? 90 : 0);
+  const down = index % 2 === 0;
+  const time = down ? 78 : 58 + ((index * 37) % 30) + (index === space ? 60 : 0);
   const lead = index < space ? index + 1 : index === space + 1 ? 1 : 1 + ((index * 7) % 3);
   clock += time;
-  return { letter, at, time, lead: Math.min(lead, command.length - index), cursor: index === space ? 'dark' : index === space - 1 ? 'torn' : 'runs' };
+  return { letter, at, time, down, lead: Math.min(lead, command.length - index), cursor: index === space ? 'dark' : index === space - 1 ? 'torn' : 'runs' };
 });
 
-// All times are in milliseconds. The picture stays for a moment after the last rows, then the exit scan starts.
-const tear = clock + 230;
-const start = tear + 130;
-const times = { emblem: start, title: start + 160, system: start + 280, launch: start + 400, serial: start + 480, memory: start + 540, glitch: start + 640, rows: start + 760 };
-const length = start + 1150;
+const tear = clock + 150;
+const start = tear + 110;
+const times = { emblem: start, title: start + 110, system: start + 200, launch: start + 290, serial: start + 350, memory: start + 400, glitch: start + 470, rows: start + 570 };
+const length = start + 880;
 const at = (time: number) => `--at: ${time}ms`;
 
 const rows = [['Frontend', 'React, React Native'], ['Backend', 'Node.js'], ['Systems', 'C++, Go'], ['Persona', 'ANURAG']];
@@ -36,12 +37,12 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
 
 <!--
   Boot sequence on an old tube monitor: a typed ssh command, then the system screen in blocks, one picture tear,
-  and a red beam that scans it away to show the page. It takes about three and a half seconds.
+  and a red beam that scans it away to show the page. It takes about three seconds.
   Hidden unless the script below runs, so the page never depends on JavaScript.
 -->
 <div id="boot" aria-hidden="true" data-length={length} style={`--start: ${start}ms; --glitch: ${times.glitch}ms`}>
   <div class="tube">
-    <p class="command" style={`--tear: ${tear}ms`}><i style={`--end: ${clock}ms; --cells: ${command.length}`} />{letters.map(({ letter, at: time, time: hold, lead, cursor }) => <span class={cursor} style={`${at(time)}; --hold: ${hold}ms; --lead: ${lead}`}>{letter}</span>)}</p>
+    <p class="command" style={`--tear: ${tear}ms`}><i style={`--end: ${clock}ms; --cells: ${command.length}`} />{letters.map(({ letter, at: time, time: hold, down, lead, cursor }) => <span class={cursor} data-key={down || undefined} style={`${at(time)}; --hold: ${hold}ms; --lead: ${lead}`}>{letter}</span>)}</p>
 
     {crosses.map(({ x, y }) => <span class:list={['cross show', { covered: x === 40 }]} style={`left: ${x}%; top: ${y}%; ${at(start)}`}>+</span>)}
 
@@ -106,6 +107,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
       Promise.race([font, new Promise((resolve) => setTimeout(resolve, 600))]).then(() => {
         if (closed) return;
         boot.classList.add('play');
+        boot.dataset.began = performance.now();
         dispatchEvent(new Event('boot-play'));
         setTimeout(close, Number(boot.dataset.length));
       });
@@ -145,7 +147,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
     @apply absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2;
     letter-spacing: 0.3em;
     white-space: pre;
-    animation: tear 130ms steps(1) var(--tear) forwards;
+    animation: tear 110ms steps(1) var(--tear) forwards;
   }
   /* A letter arrives in red light and cools down to white */
   .command span { @apply relative; animation: show 1ms linear var(--at) both, letter 150ms linear var(--at) backwards; }
@@ -155,7 +157,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   .command .torn::after { @apply w-[1.2em]; background: linear-gradient(to top right, transparent 46%, #fff 47% 55%, #7a0000 56%); animation: torn 170ms linear var(--at) both; }
   .command .dark::after { @apply hidden; }
   /* The cursor that waits before the first key, and blinks once more after the last one */
-  .command i { background: #fff; box-shadow: 0 0.12em 0 #b00; animation: wait 260ms steps(1) both, wait-end 230ms steps(1) var(--end) forwards; }
+  .command i { background: #fff; box-shadow: 0 0.12em 0 #b00; animation: wait 170ms steps(1) both, wait-end 150ms steps(1) var(--end) forwards; }
 
   .picture { @apply absolute left-[11%] top-[23%]; animation: slip 110ms steps(1) var(--glitch); }
   .picture b { @apply font-normal text-accent; }

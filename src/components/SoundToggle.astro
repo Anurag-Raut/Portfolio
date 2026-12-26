@@ -1,26 +1,42 @@
 ---
-// "Train Ride" by 1000 Eyes, from the label's own upload. YouTube plays it, so the site holds no copy of the music.
+// "Train Ride" by 1000 Eyes and Cicada Sirens, from the label's own upload. YouTube plays it, so the site holds no copy.
 const train = 'NXrFXgwFDgM';
-const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=1&playlist=${train}&playsinline=1`;
+const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&controls=0&disablekb=1&playsinline=1&rel=0&iv_load_policy=3&enablejsapi=1`;
 ---
 
-<div id="train" data-player={player} class="fixed bottom-16 left-4 z-40 h-[200px] w-[240px] border border-border bg-canvas" hidden></div>
-<button id="sound" type="button" aria-pressed="false" class="fixed bottom-4 left-4 z-40 border border-border bg-canvas px-3 py-2 font-pixel text-xs text-muted hover:border-accent hover:text-text aria-pressed:border-accent aria-pressed:text-accent">
-  <span lang="ja" aria-hidden="true">音</span> Sound <span id="sound-state" aria-hidden="true">off</span>
-</button>
+<!--
+  The sound button, and one row for the music. The cover is the YouTube player itself: a 200px square, which is the
+  smallest size that YouTube allows, scaled down.
+-->
+<div class="fixed bottom-4 left-4 z-40 flex h-[38px] gap-2 font-pixel text-xs text-muted">
+  <button id="sound" type="button" aria-pressed="false" class="border border-border bg-canvas px-3 hover:border-accent hover:text-text aria-pressed:border-accent aria-pressed:text-accent">
+    <span lang="ja" aria-hidden="true">音</span> Sound <span id="sound-state" aria-hidden="true">off</span>
+  </button>
+  <div id="deck" data-player={player} class="items-center gap-3 border border-border bg-[#0d0809] pr-3 [&:not([hidden])]:flex" hidden>
+    <div id="deck-screen" class="h-9 w-9 overflow-hidden bg-black"></div>
+    <a href={`https://www.youtube.com/watch?v=${train}`} target="_blank" rel="noopener noreferrer" title="Train Ride by 1000 Eyes and Cicada Sirens, on YouTube" class="text-text hover:text-accent">TRAIN RIDE</a>
+    <div id="deck-tape" class="hidden grid-cols-[repeat(12,5px)] gap-0.5 sm:grid" aria-hidden="true">{Array.from({ length: 12 }, () => <i class="h-2 bg-border" />)}</div>
+    <span id="deck-time" class="hidden sm:inline">0:00</span>
+    <button id="deck-play" type="button" class="w-9 text-left text-accent hover:text-text">Pause</button>
+  </div>
+</div>
 
 <script>
   // The effects are original and generated here: keys, relays, a drive and a dying transformer, in a large empty hall.
-  // Sound is off until the visitor asks for it, because browsers block it before a click.
+  // Sound is off until the visitor asks for it. The browser remembers the choice for the next visit.
   const button = document.getElementById('sound')!;
   const state = document.getElementById('sound-state')!;
   const boot = document.getElementById('boot')!;
-  const train = document.getElementById('train')!;
+  const deck = document.getElementById('deck')!;
+  const [deckTime, deckScreen, deckTape, deckPlay] = ['time', 'screen', 'tape', 'play'].map((name) => document.getElementById(`deck-${name}`)!);
   let context: AudioContext | undefined;
   let output: GainNode;
+  let dry: GainNode;
   let noise: AudioBuffer;
-  let keyPress: AudioBuffer;
+  let downs: AudioBuffer[];
+  let ups: AudioBuffer[];
   let bootSounds: GainNode | undefined;
+  let bootKeys: GainNode | undefined;
   let noteSounds: GainNode | undefined;
 
   /** Sends a source through a volume envelope: a fast attack, then a fade to silence. */
@@ -48,27 +64,41 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
   };
 
   /**
-   * A key of an old metal keyboard: a sharp click that makes the case ring, a small bounce, and the release.
-   * It is drawn once as a waveform, and each press plays it at a slightly different speed.
+   * A heavy key: a dry click when it goes down, with a thud below it, and a softer one when it comes up.
+   * Each row is a band of sound: from and to in Hz, its level, and how fast it fades in seconds.
+   * They are drawn once as waveforms. A second, weaker hit follows each one after 6 ms.
    */
-  const drawKey = () => {
+  const drawKey = (bands: number[][], second: number) => {
     const rate = context!.sampleRate;
-    const buffer = context!.createBuffer(1, rate * 0.25, rate);
+    const buffer = context!.createBuffer(1, rate * 0.12, rate);
     const samples = buffer.getChannelData(0);
-    const rings = [[42, 0.13, 0.05], [245, 0.1, 0.03], [1040, 0.05, 0.03], [1440, 0.045, 0.025], [1880, 0.05, 0.02], [2430, 0.055, 0.018], [3050, 0.04, 0.014]];
-    for (const [start, volume] of [[0, 1], [0.03, 0.12], [0.085, 0.5]]) {
-      for (let index = Math.floor(start * rate); index < samples.length; index++) {
-        const time = index / rate - start;
-        samples[index] += volume * (Math.random() * 2 - 1) * Math.exp(-time / 0.0016);
-        for (const [frequency, level, decay] of rings) samples[index] += volume * level * Math.sin(2 * Math.PI * frequency * time) * Math.exp(-time / decay);
+    for (const [from, to, level, fade] of bands) {
+      for (const [start, volume] of [[0, level * 1.15], [0.006, level * 1.15 * second]]) {
+        for (let voice = 0; voice < 9; voice++) {
+          const speed = 2 * Math.PI * (from + (to - from) * Math.random());
+          const phase = 2 * Math.PI * Math.random();
+          const first = Math.floor(start * rate);
+          const last = Math.min(samples.length, first + fade * 7 * rate); // Silent after that
+          for (let index = first; index < last; index++) {
+            const time = (index - first) / rate;
+            samples[index] += volume * Math.sin(speed * time + phase) * Math.exp(-time / fade);
+          }
+        }
       }
     }
     return buffer;
   };
-  const key = (at: number, volume: number, target = output) => {
-    const source = new AudioBufferSourceNode(context!, { buffer: keyPress, playbackRate: 0.94 + Math.random() * 0.12 });
-    source.connect(new BiquadFilterNode(context!, { type: 'lowpass', frequency: 5200 })).connect(new GainNode(context!, { gain: volume })).connect(target);
-    source.start(at);
+  const keyDown = [[70, 170, 0.045, 0.017], [170, 350, 0.02, 0.012], [350, 700, 0.018, 0.01], [700, 1200, 0.044, 0.005], [1200, 1800, 0.07, 0.0036], [1800, 2600, 0.143, 0.0026], [2600, 3600, 0.088, 0.0018], [3600, 5500, 0.046, 0.0026], [5500, 9000, 0.01, 0.007], [9000, 15000, 0.012, 0.005]];
+  const keyUp = [[150, 350, 0.036, 0.002], [350, 700, 0.006, 0.01], [700, 1200, 0.016, 0.01], [1200, 1800, 0.024, 0.01], [1800, 2600, 0.054, 0.007], [2600, 3600, 0.018, 0.01], [3600, 5500, 0.007, 0.01], [5500, 15000, 0.005, 0.008]];
+
+  /** Presses a key and lets it go. No two presses are the same: one of five keys, at its own force. */
+  const key = (at: number, volume: number, target: AudioNode = dry) => {
+    const force = volume * (0.65 + Math.random() * 0.35);
+    for (const [buffer, delay] of [[downs, 0], [ups, 0.078 + Math.random() * 0.008]] as const) {
+      const source = new AudioBufferSourceNode(context!, { buffer: buffer[Math.floor(Math.random() * buffer.length)] });
+      source.connect(new GainNode(context!, { gain: force })).connect(target);
+      source.start(at + delay);
+    }
   };
 
   /**
@@ -78,8 +108,8 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
   const machineRoom = (at: number, start: number, end: number, target: GainNode) => {
     const level = new GainNode(context!, { gain: 0 });
     level.gain.setValueAtTime(0, at);
-    level.gain.linearRampToValueAtTime(0.3, at + 0.15);
-    level.gain.setValueAtTime(0.3, start);
+    level.gain.linearRampToValueAtTime(0.12, at + 0.15);
+    level.gain.setValueAtTime(0.12, start);
     level.gain.linearRampToValueAtTime(1.7, start + 0.5);
     level.connect(new BiquadFilterNode(context!, { type: 'lowpass', frequency: 1100 })).connect(target);
     const source = new AudioBufferSourceNode(context!, { buffer: noise, loop: true });
@@ -108,9 +138,13 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
   const setUp = () => {
     context = new AudioContext();
     output = new GainNode(context, { gain: 0.7 });
+    // The keys are close by: they do not go through the hall.
+    dry = new GainNode(context, { gain: 1 });
+    dry.connect(context.destination);
     noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
     noise.getChannelData(0).forEach((_, index, samples) => { samples[index] = Math.random() * 2 - 1; });
-    keyPress = drawKey();
+    downs = Array.from({ length: 5 }, () => drawKey(keyDown, 0.55));
+    ups = Array.from({ length: 5 }, () => drawKey(keyUp, 0.3));
     // The empty hall: a dark echo that fades over three seconds.
     const echo = context.createBuffer(2, context.sampleRate * 3, context.sampleRate);
     for (const channel of [0, 1]) echo.getChannelData(channel).forEach((_, index, samples) => { samples[index] = (Math.random() * 2 - 1) * (1 - index / samples.length) ** 4; });
@@ -119,22 +153,62 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
     output.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: 1400 })).connect(new ConvolverNode(context, { buffer: echo })).connect(new GainNode(context, { gain: 0.45 })).connect(limit);
   };
 
-  // The music starts when the boot screen is gone. The player must stay visible, by the rules of YouTube.
+  // The deck. YouTube sends the time and the state of the video as messages, and takes commands the same way.
+  let video: HTMLIFrameElement | undefined;
+  let playing = false;
+  const command = (func: string, ...args: unknown[]) => video?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), 'https://www.youtube-nocookie.com');
+
+  /** Shows the row and starts the track, when the boot screen is gone. */
   const playTrain = () => {
-    if (!train.hidden || button.getAttribute('aria-pressed') !== 'true') return;
-    const frame = document.createElement('iframe');
-    Object.assign(frame, { src: train.dataset.player, title: 'Train Ride by 1000 Eyes, from the SIGNALIS soundtrack', allow: 'autoplay; encrypted-media', className: 'h-full w-full' });
-    train.replaceChildren(frame);
-    train.hidden = false;
+    if (video || button.getAttribute('aria-pressed') !== 'true') return;
+    video = document.createElement('iframe');
+    Object.assign(video, { src: deck.dataset.player, title: 'Train Ride, from the SIGNALIS soundtrack', allow: 'autoplay; encrypted-media', className: 'pointer-events-none h-[200px] w-[200px] origin-top-left scale-[0.18]', tabIndex: -1 });
+    video.addEventListener('load', () => video?.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), 'https://www.youtube-nocookie.com'));
+    deckScreen.replaceChildren(video);
+    deck.hidden = false;
+  };
+  const stopTrain = () => {
+    video?.remove();
+    video = undefined;
+    deck.hidden = true;
   };
 
-  button.addEventListener('click', async () => {
-    const on = button.getAttribute('aria-pressed') !== 'true';
+  addEventListener('message', (event) => {
+    if (!video || event.source !== video.contentWindow || typeof event.data !== 'string') return;
+    const { info } = JSON.parse(event.data);
+    if (typeof info?.playerState === 'number') {
+      playing = info.playerState === 1 || info.playerState === 3;
+      deckPlay.textContent = playing ? 'Pause' : 'Play';
+    }
+    if (info?.duration) deck.dataset.length = info.duration;
+    const length = Number(deck.dataset.length);
+    if (typeof info?.currentTime !== 'number' || !length) return;
+    // Repeat just before the end, so that YouTube never shows its end screen.
+    if (info.currentTime > length - 0.6 || info.playerState === 0) {
+      command('seekTo', 0, true);
+      command('playVideo');
+    }
+    const seconds = Math.floor(info.currentTime);
+    deckTime.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    [...deckTape.children].forEach((block, index) => block.classList.toggle('lit', index / 12 <= info.currentTime / length));
+  });
+  deckPlay.addEventListener('click', () => command(playing ? 'pauseVideo' : 'playVideo'));
+
+  const show = (on: boolean) => {
     button.setAttribute('aria-pressed', String(on));
     state.textContent = on ? 'on' : 'off';
+    try { localStorage.setItem('sound', on ? 'on' : 'off'); } catch { /* No storage: the choice lasts for this page */ }
+  };
+
+  // True when sound was on at the last visit, but the browser still blocks it.
+  let waiting = false;
+
+  button.addEventListener('click', async () => {
+    if (waiting) return context!.resume();
+    const on = button.getAttribute('aria-pressed') !== 'true';
+    show(on);
     if (!on) {
-      train.hidden = true;
-      train.replaceChildren();
+      stopTrain();
       return context?.suspend();
     }
     if (!context) setUp();
@@ -143,34 +217,43 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
     if (!boot.classList.contains('on')) playTrain(); // No boot screen with reduced motion
   });
 
-  // Boot effects follow the times that the boot screen uses for its animations.
-  addEventListener('boot-play', () => {
-    if (context?.state !== 'running') return;
-    const now = context.currentTime;
+  /** Plays the boot effects at the times that the boot screen uses. It can join late, and then skips what is over. */
+  const bootEffects = () => {
+    if (context?.state !== 'running' || !boot.classList.contains('play')) return;
+    const now = context.currentTime - (performance.now() - Number(boot.dataset.began)) / 1000;
     const time = (element: HTMLElement, name: string) => now + parseFloat(element.style.getPropertyValue(name)) / 1000;
-    const start = time(boot, '--start');
+    const over = (at: number) => at < context!.currentTime - 0.03;
+    const [start, glitch] = [time(boot, '--start'), time(boot, '--glitch')];
     const target = bootSounds = new GainNode(context);
     target.connect(output);
+    bootKeys = new GainNode(context);
+    bootKeys.connect(dry);
 
-    boot.querySelectorAll<HTMLElement>('.command span').forEach((letter) => key(time(letter, '--at'), 0.7, target));
-    machineRoom(now, start, now + Number(boot.dataset.length) / 1000 + 1, target);
-    relay(start - 0.13, 0.9, target);
-    relay(start + 0.05, 0.35, target);
-    boot.querySelectorAll<HTMLElement>('.picture .show').forEach((block) => seek(time(block, '--at'), 0.2, target));
-    hiss(time(boot, '--glitch'), 900, 0.16, 0.6, target);
-    relay(time(boot, '--glitch'), 0.6, target);
-  });
+    for (const letter of boot.querySelectorAll<HTMLElement>('.command [data-key]')) {
+      const at = time(letter, '--at');
+      if (!over(at)) key(at, 1, bootKeys);
+    }
+    // The machine wakes up: relays, the room, and the drive that searches as each block appears.
+    machineRoom(context.currentTime, Math.max(start, context.currentTime + 0.2), now + Number(boot.dataset.length) / 1000 + 1, target);
+    for (const [at, volume] of [[start - 0.11, 0.9], [start + 0.05, 0.35], [glitch, 0.6]]) if (!over(at)) relay(at, volume, target);
+    for (const block of boot.querySelectorAll<HTMLElement>('.picture .show')) {
+      const at = time(block, '--at');
+      if (!over(at)) seek(at, 0.2, target);
+    }
+    if (!over(glitch)) hiss(glitch, 900, 0.16, 0.6, target);
+  };
+  addEventListener('boot-play', bootEffects);
   addEventListener('boot-close', () => {
     bootSounds?.disconnect();
+    bootKeys?.disconnect();
     if (context?.state === 'running') {
-      // The red beam: a slam, a hum that dies, and three tired tones from somewhere in the hall.
+      // The red beam: a slam, and a hum that dies.
       const now = context.currentTime;
       tone(now, [72, 31], 1.3, 1, 'sine');
       tone(now, [87, 43], 0.9, 0.25, 'sawtooth');
       hiss(now, 260, 0.8, 0.9);
       hiss(now, 1300, 0.12, 0.6);
       tone(now + 0.9, [86], 3.2, 0.09, 'triangle', 0.4);
-      [622, 466, 415].forEach((frequency, index) => tone(now + 1.3 + index * 0.6, [frequency], 0.7, 0.045, 'triangle', 0.03));
     }
     playTrain();
   });
@@ -180,17 +263,45 @@ const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=
     noteSounds?.disconnect();
     if (context?.state !== 'running') return;
     noteSounds = new GainNode(context);
-    noteSounds.connect(output);
-    for (const time of (event as CustomEvent<number[]>).detail) key(context.currentTime + time / 1000, 0.16, noteSounds);
+    noteSounds.connect(dry);
+    // The letters come faster than a key can go down and up, so one key covers a few letters.
+    let free = 0;
+    for (const time of (event as CustomEvent<number[]>).detail) {
+      if (time < free) continue;
+      key(context.currentTime + time / 1000, 0.3, noteSounds);
+      free = time + 130;
+    }
   });
+
+  // Sound was on at the last visit, so it starts again. Some browsers block it until the first click or key.
+  try { waiting = localStorage.getItem('sound') === 'on'; } catch { /* No storage */ }
+  if (waiting) {
+    show(true);
+    setUp();
+    const wake = () => context!.resume();
+    context!.addEventListener('statechange', () => {
+      if (!waiting || context!.state !== 'running') return;
+      waiting = false;
+      removeEventListener('pointerdown', wake);
+      removeEventListener('keydown', wake);
+      if (boot.classList.contains('on')) bootEffects(); else playTrain();
+    });
+    addEventListener('pointerdown', wake);
+    addEventListener('keydown', wake);
+    wake();
+  }
 
   // A key when the pointer reaches a link or a button, and a relay when it is pressed.
   document.addEventListener('pointerover', (event) => {
     const target = (event.target as Element).closest('a, button');
     if (context?.state !== 'running' || !target || target.contains(event.relatedTarget as Node | null)) return;
-    key(context.currentTime, 0.1);
+    key(context.currentTime, 0.15);
   });
   document.addEventListener('pointerdown', (event) => {
     if (context?.state === 'running' && (event.target as Element).closest('a, button')) relay(context.currentTime, 0.4);
   });
 </script>
+
+<style>
+  #deck-tape .lit { @apply bg-accent; }
+</style>
