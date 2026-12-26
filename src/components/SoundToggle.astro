@@ -41,7 +41,6 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
   let downs: AudioBuffer[];
   let ups: AudioBuffer[];
   let bootSounds: GainNode | undefined;
-  let bootKeys: GainNode | undefined;
   let noteSounds: GainNode | undefined;
 
   /** Sends a source through a volume envelope: a fast attack, then a fade to silence. */
@@ -108,7 +107,7 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
 
   /**
    * The machine room behind the boot screen: a deep, uneven drone, a thin motor whine and the ticks of data.
-   * It is faint while the command is typed, and it rises when the system starts.
+   * It is faint at first, and it rises when the system starts.
    */
   const machineRoom = (at: number, start: number, end: number, target: GainNode) => {
     const level = new GainNode(context!, { gain: 0 });
@@ -234,13 +233,7 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
     const [start, glitch] = [time(boot, '--start'), time(boot, '--glitch')];
     const target = bootSounds = new GainNode(context);
     target.connect(output);
-    bootKeys = new GainNode(context);
-    bootKeys.connect(dry);
 
-    for (const letter of boot.querySelectorAll<HTMLElement>('.command [data-key]')) {
-      const at = time(letter, '--at');
-      if (!over(at)) key(at, 1, bootKeys);
-    }
     // The machine wakes up: relays, the room, and the drive that searches as each block appears.
     machineRoom(context.currentTime, Math.max(start, context.currentTime + 0.2), now + Number(boot.dataset.length) / 1000 + 3, target);
     for (const [at, volume] of [[start - 0.11, 0.9], [start + 0.05, 0.35], [glitch, 0.6]]) if (!over(at)) relay(at, volume, target);
@@ -253,7 +246,6 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
   addEventListener('boot-play', bootEffects);
   // The end is quiet: one relay opens, and the machine room fades away below the music.
   addEventListener('boot-close', () => {
-    bootKeys?.disconnect();
     if (context?.state === 'running' && bootSounds) {
       const now = context.currentTime;
       bootSounds.gain.setValueAtTime(1, now);
