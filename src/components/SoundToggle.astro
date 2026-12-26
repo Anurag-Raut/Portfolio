@@ -1,15 +1,21 @@
 ---
+// "Train Ride" by 1000 Eyes, from the label's own upload. YouTube plays it, so the site holds no copy of the music.
+const train = 'NXrFXgwFDgM';
+const player = `https://www.youtube-nocookie.com/embed/${train}?autoplay=1&loop=1&playlist=${train}&playsinline=1`;
 ---
 
+<div id="train" data-player={player} class="fixed bottom-16 left-4 z-40 h-[200px] w-[240px] border border-border bg-canvas" hidden></div>
 <button id="sound" type="button" aria-pressed="false" class="fixed bottom-4 left-4 z-40 border border-border bg-canvas px-3 py-2 font-pixel text-xs text-muted hover:border-accent hover:text-text aria-pressed:border-accent aria-pressed:text-accent">
   <span lang="ja" aria-hidden="true">音</span> Sound <span id="sound-state" aria-hidden="true">off</span>
 </button>
 
 <script>
-  // All sound is original and generated here. It is off until the visitor asks for it, because browsers block it before a click.
+  // The effects are original and generated here: keys, relays, a drive and a dying transformer, in a large empty hall.
+  // Sound is off until the visitor asks for it, because browsers block it before a click.
   const button = document.getElementById('sound')!;
   const state = document.getElementById('sound-state')!;
   const boot = document.getElementById('boot')!;
+  const train = document.getElementById('train')!;
   let context: AudioContext | undefined;
   let output: GainNode;
   let noise: AudioBuffer;
@@ -23,55 +29,74 @@
     gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
     source.connect(gain).connect(target);
   };
-  const tone = (at: number, frequency: number, length: number, volume: number, type: OscillatorType = 'square', attack?: number, target?: GainNode) => {
-    const oscillator = new OscillatorNode(context!, { type, frequency });
+  /** A tone that can glide to a second frequency. */
+  const tone = (at: number, [from, to = from]: number[], length: number, volume: number, type: OscillatorType = 'sine', attack?: number, target?: GainNode) => {
+    const oscillator = new OscillatorNode(context!, { type, frequency: from });
+    oscillator.frequency.setValueAtTime(from, at);
+    oscillator.frequency.exponentialRampToValueAtTime(to, at + Math.min(length, 0.7));
     envelope(oscillator, at, volume, length, attack, target);
     oscillator.start(at);
     oscillator.stop(at + length);
   };
-  const hiss = (at: number, frequency: number, length: number, volume: number, target?: GainNode) => {
+  const hiss = (at: number, frequency: number, length: number, volume: number, target?: GainNode, Q = 1) => {
     const source = new AudioBufferSourceNode(context!, { buffer: noise, loop: true });
-    envelope(source.connect(new BiquadFilterNode(context!, { type: 'bandpass', frequency })), at, volume, length, undefined, target);
+    envelope(source.connect(new BiquadFilterNode(context!, { type: 'bandpass', frequency, Q })), at, volume, length, undefined, target);
     source.start(at, Math.random());
     source.stop(at + length);
   };
 
-  /** Night train ambience: a low rumble, wheels over rail joints, and slow minor chords. */
-  const startAmbience = () => {
-    const rumble = new AudioBufferSourceNode(context!, { buffer: noise, loop: true });
-    rumble.connect(new BiquadFilterNode(context!, { type: 'lowpass', frequency: 130 })).connect(new GainNode(context!, { gain: 0.35 })).connect(output);
-    rumble.start();
+  /** A heavy key: the press, then the quieter release. */
+  const key = (at: number, volume: number, target?: GainNode) => {
+    hiss(at, 2700, 0.025, volume, target);
+    hiss(at, 420, 0.05, volume * 0.8, target);
+    hiss(at + 0.08, 1900, 0.02, volume * 0.4, target);
+  };
+  /** A relay that falls shut in a metal cabinet. */
+  const relay = (at: number, volume: number, target?: GainNode) => {
+    tone(at, [110, 55], 0.22, volume, 'sine', undefined, target);
+    hiss(at, 290, 0.12, volume, target, 3);
+    hiss(at, 5300, 0.02, volume * 0.5, target);
+  };
+  /** The head of an old drive that searches for data. */
+  const seek = (at: number, volume: number, target?: GainNode) => {
+    for (let time = 0; time < 0.26; time += 0.03 + Math.random() * 0.035) hiss(at + time, 230 + Math.random() * 170, 0.045, volume, target, 4);
+  };
 
-    const chords = [[110, 164.8, 261.6], [87.3, 174.6, 220], [73.4, 146.8, 220], [82.4, 164.8, 196]];
-    let step = 0;
-    const beat = () => {
-      if (context!.state !== 'running') return;
-      const now = context!.currentTime + 0.05;
-      for (const offset of [0, 0.16, 0.62, 0.78]) hiss(now + offset, 420, 0.09, 0.12);
-      if (step % 4 === 0) chords[(step / 4) % chords.length].forEach((frequency) => tone(now, frequency, 7.5, 0.05, 'triangle', 2.5));
-      step++;
-    };
-    beat();
-    setInterval(beat, 1700);
+  const setUp = () => {
+    context = new AudioContext();
+    output = new GainNode(context, { gain: 0.7 });
+    noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+    noise.getChannelData(0).forEach((_, index, samples) => { samples[index] = Math.random() * 2 - 1; });
+    // The empty hall: a dark echo that fades over three seconds.
+    const echo = context.createBuffer(2, context.sampleRate * 3, context.sampleRate);
+    for (const channel of [0, 1]) echo.getChannelData(channel).forEach((_, index, samples) => { samples[index] = (Math.random() * 2 - 1) * (1 - index / samples.length) ** 4; });
+    const limit = new DynamicsCompressorNode(context, { threshold: -10, ratio: 12 });
+    output.connect(limit).connect(context.destination);
+    output.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: 1400 })).connect(new ConvolverNode(context, { buffer: echo })).connect(new GainNode(context, { gain: 0.45 })).connect(limit);
+  };
+
+  // The music starts when the boot screen is gone. The player must stay visible, by the rules of YouTube.
+  const playTrain = () => {
+    if (!train.hidden || button.getAttribute('aria-pressed') !== 'true') return;
+    const frame = document.createElement('iframe');
+    Object.assign(frame, { src: train.dataset.player, title: 'Train Ride by 1000 Eyes, from the SIGNALIS soundtrack', allow: 'autoplay; encrypted-media', className: 'h-full w-full' });
+    train.replaceChildren(frame);
+    train.hidden = false;
   };
 
   button.addEventListener('click', async () => {
     const on = button.getAttribute('aria-pressed') !== 'true';
     button.setAttribute('aria-pressed', String(on));
     state.textContent = on ? 'on' : 'off';
-    if (!on) return context?.suspend();
-
-    if (context) {
-      await context.resume();
-    } else {
-      context = new AudioContext();
-      output = new GainNode(context, { gain: 0.6 });
-      output.connect(context.destination);
-      noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
-      noise.getChannelData(0).forEach((_, index, samples) => { samples[index] = Math.random() * 2 - 1; });
-      startAmbience();
+    if (!on) {
+      train.hidden = true;
+      train.replaceChildren();
+      return context?.suspend();
     }
+    if (!context) setUp();
+    await context!.resume();
     dispatchEvent(new Event('replay-boot'));
+    if (!boot.classList.contains('on')) playTrain(); // No boot screen with reduced motion
   });
 
   // Boot effects follow the times that the boot screen uses for its animations.
@@ -79,23 +104,43 @@
     if (context?.state !== 'running') return;
     const now = context.currentTime;
     const time = (element: HTMLElement, name: string) => now + parseFloat(element.style.getPropertyValue(name)) / 1000;
-    bootSounds = new GainNode(context);
-    bootSounds.connect(output);
-    boot.querySelectorAll<HTMLElement>('.command span').forEach((letter) => hiss(time(letter, '--at'), 2600, 0.03, 0.5, bootSounds));
-    boot.querySelectorAll<HTMLElement>('.picture .show').forEach((block) => tone(time(block, '--at'), 880, 0.05, 0.05, 'square', undefined, bootSounds));
-    tone(time(boot, '--start'), 55, 0.5, 0.3, 'sawtooth', undefined, bootSounds);
-    hiss(time(boot, '--glitch'), 1400, 0.2, 0.7, bootSounds);
+    const start = time(boot, '--start');
+    const target = bootSounds = new GainNode(context);
+    target.connect(output);
+
+    boot.querySelectorAll<HTMLElement>('.command span').forEach((letter) => key(time(letter, '--at'), 0.45, target));
+    // The machine wakes up: a relay, a room hum, and a motor that spins up to a thin whine.
+    relay(start - 0.13, 0.9, target);
+    relay(start + 0.05, 0.35, target);
+    tone(start - 0.1, [62], 4, 0.16, 'triangle', 0.5, target);
+    tone(start, [190, 700], 4, 0.022, 'sawtooth', 0.6, target);
+    tone(start, [760, 2800], 4, 0.007, 'sine', 0.6, target);
+    boot.querySelectorAll<HTMLElement>('.picture .show').forEach((block) => seek(time(block, '--at'), 0.3, target));
+    hiss(time(boot, '--glitch'), 900, 0.16, 0.6, target);
+    relay(time(boot, '--glitch'), 0.6, target);
   });
   addEventListener('boot-close', () => {
     bootSounds?.disconnect();
-    // The red beam that scans the boot screen away.
-    if (context?.state === 'running') hiss(context.currentTime, 700, 0.55, 0.5);
+    if (context?.state === 'running') {
+      // The red beam: a slam, a hum that dies, and three tired tones from somewhere in the hall.
+      const now = context.currentTime;
+      tone(now, [72, 31], 1.3, 1, 'sine');
+      tone(now, [87, 43], 0.9, 0.25, 'sawtooth');
+      hiss(now, 260, 0.8, 0.9);
+      hiss(now, 1300, 0.12, 0.6);
+      tone(now + 0.9, [86], 3.2, 0.09, 'triangle', 0.4);
+      [622, 466, 415].forEach((frequency, index) => tone(now + 1.3 + index * 0.6, [frequency], 0.7, 0.045, 'triangle', 0.03));
+    }
+    playTrain();
   });
 
-  // A short tick when the pointer reaches a link, a button or a calendar day.
+  // A key when the pointer reaches a link, a button or a calendar day, and a relay when it is pressed.
   document.addEventListener('pointerover', (event) => {
     const target = (event.target as Element).closest('a, button, [data-note]');
     if (context?.state !== 'running' || !target || target.contains(event.relatedTarget as Node | null)) return;
-    tone(context.currentTime, 1320, 0.03, 0.025);
+    key(context.currentTime, 0.1);
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (context?.state === 'running' && (event.target as Element).closest('a, button')) relay(context.currentTime, 0.4);
   });
 </script>
