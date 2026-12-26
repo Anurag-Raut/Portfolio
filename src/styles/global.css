@@ -49,7 +49,7 @@
   /* A menu panel: thin outline with a thick bar on top. `.plate` is its label. */
   .panel { @apply border border-t-8 border-accent bg-surface p-4 sm:p-5; }
   .plate { @apply inline-block bg-text px-3 font-pixel text-sm uppercase tracking-widest text-canvas; }
-  /* Flat red bands with a black skyline. The art is 960x90 and is shown at exactly 3x. */
+  /* Flat red bands with a black ridge and the red gate. The art is 960x90 and is shown at exactly 3x. */
   .hero-band {
     background:
       url('/images/skyline.png') center bottom / 2880px 270px no-repeat,

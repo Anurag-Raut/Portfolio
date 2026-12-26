@@ -326,37 +326,30 @@ def gojs():
 
 
 def skyline():
-    """The hero silhouette: a radio station on a ridge, with a magpie on the wire. Transparent background."""
+    """The hero silhouette: a monumental red gate on a ridge, with a magpie on top. Transparent background."""
     img = Image.new("RGBA", (960, 90), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     ink = "#0b0b0d"
-    ridge = [(0, 80), (90, 74), (210, 78), (330, 70), (470, 72), (600, 66), (720, 70), (840, 76), (960, 72)]
-    d.polygon([(0, 90), *ridge, (960, 90)], ink)
-    for x, w, h in ((40, 26, 18), (70, 14, 28), (250, 40, 14), (300, 16, 24), (610, 44, 20), (660, 18, 34), (684, 30, 14), (880, 34, 20)):
+    ridge = [(0, 80), (90, 74), (210, 78), (330, 74), (470, 73), (500, 70), (580, 70), (640, 74), (840, 77), (960, 73)]
+    for x, w, h in ((40, 26, 18), (70, 14, 28), (250, 40, 14), (300, 16, 24), (710, 44, 16), (760, 16, 28), (880, 34, 20)):
         d.rectangle((x, 76 - h, x + w, 90), ink)
-    # The name and job title sit over x = 360-500, so nothing tall is drawn there.
-    masts = ((40, 30), (150, 16), (540, 4), (780, 14), (930, 30))
-    for x, top in masts:
-        d.polygon([(x, top), (x - 7, 80), (x + 7, 80)], None, ink)
-        for y in range(top + 10, 78, 8):
-            half = max(1, (y - top) * 7 // (80 - top))
-            d.line((x - half, y, x + half, y), ink)
-            d.line((x - half, y, x + half, y + 8), ink)
-        for arm in (4, 12):
-            d.line((x - 9, top + arm, x + 9, top + arm), ink)
-    for (x0, y0), (x1, y1) in (masts[:2], masts[2:4], masts[3:]):
-        points = []
-        for i in range(25):
-            t = i / 24
-            points.append((x0 + (x1 - x0) * t, y0 + 4 + (y1 - y0) * t + 4 * 14 * t * (1 - t)))
-        d.line(points, ink)
-    # Magpie: body, head, beak, long tail and one pale wing patch
-    x, y = 660, 14
+    # The name and job title sit over x = 360-475, so the gate starts at 508. Phones show x = 382-578.
+    left, right, top, ground = 512, 566, 13, 70
+    d.rectangle((left - 1, top - 1, right + 1, ground), ink)
+    # Smooth slabs, nested so that the gate recedes into the dark. The opening is half transparent.
+    for inset, color in ((0, RED), (8, ink), (9, "#a5161a"), (13, ink), (14, DARK_RED), (17, (11, 11, 13, 170))):
+        d.rectangle((left + inset, top + inset, right - inset, ground), color)
+    d.polygon([(0, 90), *ridge, (960, 90)], ink)
+    # Steps, and red light that falls through the gate
+    for step in range(3):
+        d.line((left - 3 - step * 3, ground + step * 2, right + 3 + step * 3, ground + step * 2), "#a5161a" if step == 0 else DARK_RED)
+    # Magpie on the lintel: body, head, beak, long tail, legs and one pale wing patch
+    x, y = 552, 6
     d.ellipse((x - 5, y - 3, x + 4, y + 3), ink)
     d.ellipse((x + 2, y - 6, x + 7, y - 1), ink)
     d.line((x + 7, y - 4, x + 10, y - 3), ink)
-    d.polygon([(x - 4, y), (x - 17, y + 7), (x - 14, y + 8), (x - 2, y + 3)], ink)
-    d.line((x - 1, y - 1, x - 4, y + 1), "#e7e4e0")
+    d.polygon([(x - 4, y - 1), (x - 17, y + 2), (x - 15, y + 4), (x - 2, y + 3)], ink)
+    d.line((x - 1, y - 1, x - 4, y + 1), WHITE)
     d.line((x, y + 3, x, y + 6), ink)
     return img
 
