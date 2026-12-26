@@ -172,30 +172,43 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     };
   };
 
-  /** One pull along the ground: the near hand reaches out, grips the sand, and the body slides up to it. */
-  const drag = (at: number, x: number): Step[] => [
-    { at, facing: 1, hip: [x, 1.9], torso: 79, head: -28, nearHand: [x + 19.5, 0.4], farHand: [x + 11, 0], nearFoot: [x - 17.6, 0.4], farFoot: [x - 16, 0.8] },
-    { at: at + 750, facing: 1, hip: [x + 7, 2], torso: 74, head: -14, nearHand: [x + 19.5, 0.4], farHand: [x + 15, 0], nearFoot: [x - 10.6, 0.4], farFoot: [x - 8, 0.8] },
-    { at: at + 1050, facing: 1, hip: [x + 7, 1.8], torso: 86, head: 6, nearHand: [x + 19.5, 0.4], farHand: [x + 17, 0], nearFoot: [x - 10.6, 0.4], farFoot: [x - 9.5, 0.6] },
-  ];
-
-  /** From the ground to the pillar: it drags itself there, rolls over, pushes itself up and rests. */
-  const crawl = (at: number): Step[] => [
-    { at: at + 900, facing: 1, hip: [-31, 1.8], torso: 86, head: 8, nearHand: [-14.5, 0.4], farHand: [-20, 0], nearFoot: [-48.5, 0.4], farFoot: [-47, 0.6] },
-    ...drag(at + 1450, -31),
-    ...drag(at + 3100, -24),
-    ...drag(at + 4850, -17),
-    // It rolls on its back. Flat on the ground, both sides have the same outline, so it faces left from here
-    { at: at + 6300, facing: 1, hip: [-10, 1.8], torso: 88, head: 2, nearHand: [-11, 0.4], farHand: [-3, 0], nearFoot: [-27.8, 0.4], farFoot: [-27.6, 0.4] },
-    // It pushes itself up against the stone, slips, and pushes again
-    { at: at + 7200, facing: -1, hip: [-7, 2], torso: 58, head: -18, nearHand: [-3, 0], farHand: [-2, 0], nearFoot: [-19, 0], farFoot: [-24, 0.3] },
-    { at: at + 7600, facing: -1, hip: [-7.6, 1.9], torso: 65, head: -26, nearHand: [-3, 0], farHand: [-2, 0], nearFoot: [-19, 0], farFoot: [-24, 0.3] },
-    { at: at + 8500, facing: -1, hip: [-0.5, 2.3], torso: 24, head: -16, nearHand: [2, 0], farHand: [2, 0], nearFoot: [-17, 0], farFoot: [-14, 0.3] },
-    { at: at + 9200, facing: -1, hip: [2.6, 2], torso: 6, head: 8, nearHand: [-1.5, 0.4], farHand: [-5, 6], nearFoot: [-15, 0.2], farFoot: [-7, 0] },
-    { at: at + 10100, facing: -1, hip: [2.6, 2], torso: 7, head: 10, nearHand: [-1.5, 0.4], farHand: [-5.6, 8], nearFoot: [-15, 0.2], farFoot: [-7, 0] },
-    // The head sinks
-    { at: at + 11800, facing: -1, hip: [2.6, 1.9], torso: 2, head: -30, nearHand: [-2, 0.4], farHand: [-5.8, 7.6], nearFoot: [-15, 0.2], farFoot: [-7, 0] },
-  ];
+  /**
+   * From the ground to the pillar. `at` is the time when the hands first reach out. For each pull they grip the sand and
+   * the body slides up to them, with dead legs. As the strength goes, the pulls get shorter and the rests longer.
+   * Then it rolls over, pushes itself up against the stone, and rests.
+   */
+  const crawl = (at: number, pulls: number[]): Step[] => {
+    const dragged: Step[] = [];
+    let x = -10 - pulls.reduce((sum, pull) => sum + pull, 0);
+    pulls.forEach((pull, index) => {
+      const [nearHand, farHand]: Point[] = [[x + 19.5, 0.3], [x + 14.5, 0.1]];
+      dragged.push(
+        { at, facing: 1, hip: [x, 1.9], torso: 81, head: -26, nearHand, farHand, nearFoot: [x - 17.9, 0.5], farFoot: [x - 17.3, 0.7] },
+        { at: at + 250, facing: 1, hip: [x + 0.3, 2.1], torso: 77, head: -20, nearHand, farHand, nearFoot: [x - 17.6, 0.5], farFoot: [x - 17, 0.7] },
+      );
+      x += pull;
+      const flat = { facing: 1 as const, hip: [x, 1.8] as Point, torso: 88, head: 9, nearHand: [x + 13.5, 0.3] as Point, farHand: [x + 12.5, 0.2] as Point, nearFoot: [x - 17.9, 0.5] as Point, farFoot: [x - 17.3, 0.6] as Point };
+      dragged.push({ ...flat, at: at + 1050, hip: [x, 2], torso: 75, head: -6, nearHand, farHand }, { ...flat, at: at + 1350 });
+      at += 1350;
+      if (index === pulls.length - 1) return;
+      at += 150 + 200 * index;
+      dragged.push({ ...flat, at });
+      at += 650;
+    });
+    return [
+      ...dragged,
+      // It rolls on its back. Flat on the ground, both sides have the same outline, so it faces left from here
+      { at: at + 500, facing: 1, hip: [-10, 1.8], torso: 88, head: 2, nearHand: [2, 0.3], farHand: [1, 0.1], nearFoot: [-27.8, 0.4], farFoot: [-27.6, 0.4] },
+      // It pushes itself up against the stone, slips, and pushes again
+      { at: at + 1400, facing: -1, hip: [-7, 2], torso: 58, head: -18, nearHand: [-3, 0], farHand: [-2, 0], nearFoot: [-19, 0], farFoot: [-24, 0.3] },
+      { at: at + 1800, facing: -1, hip: [-7.6, 1.9], torso: 65, head: -26, nearHand: [-3, 0], farHand: [-2, 0], nearFoot: [-19, 0], farFoot: [-24, 0.3] },
+      { at: at + 2700, facing: -1, hip: [-0.5, 2.3], torso: 24, head: -16, nearHand: [2, 0], farHand: [2, 0], nearFoot: [-17, 0], farFoot: [-14, 0.3] },
+      { at: at + 3400, facing: -1, hip: [2.6, 2], torso: 6, head: 8, nearHand: [-1.5, 0.4], farHand: [-5, 6], nearFoot: [-15, 0.2], farFoot: [-7, 0] },
+      { at: at + 4300, facing: -1, hip: [2.6, 2], torso: 7, head: 10, nearHand: [-1.5, 0.4], farHand: [-5.6, 8], nearFoot: [-15, 0.2], farFoot: [-7, 0] },
+      // The head sinks
+      { at: at + 6000, facing: -1, hip: [2.6, 1.9], torso: 2, head: -30, nearHand: [-2, 0.4], farHand: [-5.8, 7.6], nearFoot: [-15, 0.2], farFoot: [-7, 0] },
+    ];
+  };
 
   /** The end on a screen without the hill: the knees give out just before the pillar. */
   const collapse = (): Step[] => [
@@ -208,59 +221,69 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     { at: 2700, facing: 1, hip: [-34.5, 8.3], torso: 22, head: 30, nearHand: [-29, 5.5], farHand: [-30, 5], nearFoot: [-42.5, 0.5], farFoot: [-44.5, 0.5] },
     // It falls on its hands, and the arms give out too
     { at: 3150, facing: 1, hits: true, hip: [-32.5, 6], torso: 76, head: 0, nearHand: [-17.5, 0], farHand: [-19.5, 0], nearFoot: [-46, 0.4], farFoot: [-45, 0.6] },
-    { at: 3400, facing: 1, hits: true, hip: [-31, 1.8], torso: 88, head: 10, nearHand: [-14.5, 0.4], farHand: [-20, 0], nearFoot: [-48.5, 0.4], farFoot: [-47, 0.6] },
-    ...crawl(3400),
+    ...[3400, 4400].map((at): Step => ({ at, facing: 1, hits: at === 3400, hip: [-31, 1.8], torso: 88, head: 10, nearHand: [-14.5, 0.4], farHand: [-18, 0.2], nearFoot: [-48.9, 0.5], farFoot: [-48.3, 0.6] })),
+    ...crawl(5200, [8, 7, 6]),
   ];
 
-  /** The fall on the hill. It fights for each step of it, and its body does not follow. */
+  /**
+   * The fall on the hill. The hurt leg gives way, and in less than a second the body is face down in the sand.
+   * Nothing stops it there: the speed of the fall carries it down the slope, until the sand has slowed it down.
+   * It lies still, gets up almost to its feet, falls again, and then drags itself to the pillar.
+   */
   const fall = (stop: number): Step[] => {
-    const ground = stop + 116; // Where the slide ends, at the foot of the hill
+    const ground = -55; // Where the slide ends, at the foot of the hill
     const step = (at: number, from: number, hip: Point, torso: number, head: number, nearHand: Point, farHand: Point, nearFoot: Point, farFoot: Point, hits = false): Step => {
       const move = ([x, y]: Point): Point => [from + x, y];
       return { at, facing: 1, hits, hip: move(hip), torso, head, nearHand: move(nearHand), farHand: move(farHand), nearFoot: move(nearFoot), farFoot: move(farFoot) };
     };
+    // The slide starts at the speed of the fall, and the sand slows it down evenly. `part` is the part of its time that has passed.
+    const slide = (part: number, height: number, ...pose: [number, number, Point, Point, Point, Point]) =>
+      step(620 + 3400 * part, mix(stop + 24.5, ground, 1 - (1 - part) ** 2), [0, height], ...pose);
     return [
       { at: 0, facing: 1, ...walkPose(0) },
-      // The hurt foot slips on the loose sand, and the body sinks to its knees
-      step(260, stop, [3, 14.6], 16, 16, [7, 13], [5, 9], [2.6, 0.2], [-4, 0.8]),
-      step(480, stop, [7, 11.2], 27, 8, [14, 9], [13, 10], [1, 0.3], [-1, 0.6]),
-      step(690, stop, [10, 8.5], 33, 22, [18, 5.5], [19.5, 6], [1, 0.4], [1.8, 0.6], true),
-      // It falls on its hands, and holds there with its head down
-      step(980, stop, [11.5, 6.9], 79, 2, [24.5, 0], [22.5, 0], [2, 0.4], [2.6, 0.6], true),
-      step(1700, stop, [12, 7.1], 77, 16, [24.5, 0], [22.5, 0], [2.6, 0.4], [3.2, 0.6]),
-      // It looks up and tries to rise, but one hand slips, and the arms fold
-      step(2500, stop, [12.6, 7.3], 74, -26, [24.5, 0], [22.5, 0], [3.2, 0.4], [3.8, 0.6]),
-      step(2680, stop, [12.8, 7.1], 76, -20, [25, 0], [22.5, 0], [3.4, 0.4], [4, 0.6]),
-      step(2900, stop, [14.5, 6.2], 81, -4, [30, 0.2], [23, 0], [4.6, 0.4], [5.2, 0.6]),
-      step(3160, stop, [18, 3.2], 89, -4, [36, 0.3], [24, 0], [4.6, 0.6], [5.6, 1.2], true),
-      // The sand carries it down on its chest, slowly at first
-      step(3500, stop, [22, 1.9], 92, 4, [41.5, 0.4], [21, 0.2], [4.8, 0.6], [6.4, 1.4]),
-      step(4300, stop, [36, 1.8], 91, 6, [55.5, 0.4], [34, 0.3], [18.6, 0.4], [20.3, 0.9]),
-      step(5100, stop, [50, 1.8], 91, 4, [69.5, 0.4], [48.5, 0.3], [32.6, 0.4], [34.3, 0.7]),
-      step(5800, stop, [57, 1.8], 90, 8, [76, 0.4], [55.5, 0.3], [39.6, 0.4], [41.3, 0.6]),
-      // One hand grips the sand, and it lifts its head. For a moment it holds
-      step(6500, stop, [59, 1.9], 80, -16, [76, 0], [68, 0], [41.6, 0.4], [43.5, 0.6]),
-      step(7100, stop, [60, 2], 77, -20, [76, 0], [68, 0], [42.6, 0.4], [44.5, 0.6]),
-      // The sand gives way, and it slides to the foot of the hill
-      step(7450, stop, [65, 1.8], 90, 4, [84, 0.3], [68, 0.2], [47.6, 0.5], [49.5, 1.2]),
-      step(8200, stop, [82, 1.8], 92, 6, [101.5, 0.4], [80.5, 0.3], [64.6, 0.5], [66.5, 1]),
-      step(9200, stop, [105, 1.8], 90, 8, [124.5, 0.4], [103.5, 0.3], [87.6, 0.4], [89.3, 0.7]),
-      step(10100, ground, [0, 1.8], 90, 8, [20, 0.4], [-1.5, 0.3], [-17.4, 0.4], [-15.7, 0.6]),
-      step(10800, ground, [0, 1.8], 89, 8, [20, 0.4], [-1.5, 0.3], [-17.4, 0.4], [-15.7, 0.6]),
-      // It puts its hands below its shoulders, gets a knee under its body, and pushes
-      step(11600, ground, [0, 1.8], 87, -6, [12, 0], [10, 0], [-17.4, 0.4], [-15.7, 0.6]),
-      step(12600, ground, [0.6, 2.8], 61, 14, [12, 0], [10, 0], [-16.4, 0.4], [-14.5, 0.6]),
-      step(13600, ground, [3, 7.8], 66, 20, [12, 0], [10, 0], [-7.5, 0.4], [-9.5, 0.6]),
-      step(14400, ground, [3.4, 8.8], 50, 24, [9.6, 1.4], [10, 0], [-7.5, 0.4], [-3, 0.4]),
-      // The arms shake, and everything gives way
-      step(14600, ground, [3.6, 8.3], 54, 27, [9.6, 1], [10, 0], [-7.5, 0.4], [-3, 0.4]),
-      step(14780, ground, [3.6, 8.9], 50, 24, [9.8, 1.2], [10, 0], [-7.5, 0.4], [-3, 0.4]),
-      step(14960, ground, [3.8, 8.2], 56, 29, [10, 0.6], [10.2, 0], [-7.5, 0.4], [-3.4, 0.4]),
-      step(15320, ground, [5, 2.2], 90, -4, [24, 0.3], [13, 0], [-10, 0.6], [-8.5, 1.6], true),
-      step(15600, ground, [5, 1.8], 88, 12, [25, 0.4], [4, 0.2], [-12, 0.4], [-10.5, 0.6]),
-      step(17300, ground, [5, 1.8], 88, 12, [25, 0.4], [4, 0.2], [-12, 0.4], [-10.5, 0.6]),
-      ...drag(18000, ground + 5),
-      ...crawl(18200),
+      // The other foot catches in the sand, and the whole body topples over the hurt leg. The arms come late
+      step(180, stop, [7.6, 16.4], 22, -8, [15, 14.5], [13, 13.5], [4, 0], [0.5, 1.2]),
+      step(330, stop, [13, 14], 46, -16, [29, 14], [27, 12.5], [4, 0], [4, 1]),
+      step(450, stop, [17.8, 9.4], 68, -20, [35, 5.5], [33, 4], [4.4, 0.2], [5.5, 0.8]),
+      // The hands hit the sand but cannot hold the body. The chest hits it, and the legs swing up
+      step(530, stop, [20.6, 6], 80, -14, [36.5, 0], [34, 0], [5, 0.6], [6.5, 1.2]),
+      slide(0, 2.5, 93, 10, [15.5, 0.2], [13, 0.2], [-16.5, 2.4], [-15.2, 4.6]),
+      slide(0.04, 1.9, 91, 2, [16.5, 0.3], [13, 0.2], [-16.6, 3], [-15.2, 6]),
+      // The head comes up again, the legs drop, and the hands dig in to slow it down
+      slide(0.09, 1.9, 88, -15, [17.5, 0.4], [13, 0.2], [-17.6, 1], [-16.6, 3]),
+      slide(0.15, 1.8, 91, -5, [18.5, 0.4], [13, 0.3], [-17.9, 0.5], [-17.4, 0.7]),
+      slide(0.25, 1.9, 89, -15, [17, 0.2], [14, 0.1], [-17.8, 1], [-17.5, 0.5]),
+      slide(0.38, 1.8, 91, -8, [18.5, 0.4], [13, 0.2], [-17.9, 0.5], [-16.9, 2.6]),
+      slide(0.53, 1.8, 90, -6, [16.5, 0.1], [14, 0.1], [-17.8, 0.8], [-17.5, 0.6]),
+      slide(0.7, 1.8, 90, 2, [16, 0.2], [13, 0.2], [-17.9, 0.5], [-17.4, 0.8]),
+      slide(1, 1.8, 90, 9, [15.4, 0.3], [12.8, 0.3], [-17.9, 0.5], [-17.4, 0.6]),
+      // It lies still. Then the head comes up, and the hands go below the shoulders, one by one
+      step(5900, ground, [0, 1.8], 89, 9, [15.4, 0.3], [12.8, 0.3], [-17.9, 0.5], [-17.4, 0.6]),
+      step(6500, ground, [0, 1.8], 87, -12, [15.4, 0.3], [12.8, 0.3], [-17.9, 0.5], [-17.4, 0.6]),
+      step(7100, ground, [0, 1.8], 88, -4, [12.6, 0], [12.8, 0.3], [-17.9, 0.5], [-17.4, 0.6]),
+      step(7700, ground, [0, 1.8], 87, 2, [12, 0], [10, 0], [-17.8, 0.5], [-17.2, 0.6]),
+      // It pushes the chest up, and pulls the knees below the body
+      step(8700, ground, [0.4, 2.8], 61, 16, [12, 0], [10, 0], [-16.8, 0.4], [-16.2, 0.6]),
+      step(9500, ground, [2.4, 7.4], 68, 20, [12, 0], [10, 0], [-7.5, 0.4], [-10.5, 0.6]),
+      step(10700, ground, [2.6, 7.7], 65, 30, [12, 0], [10, 0], [-7.5, 0.4], [-9.5, 0.6]),
+      // The good foot steps forward, and it pushes itself up with a hand on the knee
+      step(11600, ground, [3.6, 9], 56, 18, [12.6, 0], [11.5, 0], [-7, 0.4], [8.5, 0]),
+      step(12700, ground, [5.6, 12], 42, 8, [12.4, 9.4], [11.8, 8.8], [-5.5, 0.4], [8.5, 0]),
+      step(13500, ground, [8, 14.6], 29, 6, [13.6, 10.4], [12.6, 9.8], [0.5, 0.3], [8.5, 0]),
+      // For a moment it almost stands. The leg shakes, and gives way
+      step(13900, ground, [8.8, 14.2], 32, 12, [14, 10], [12.8, 9.6], [2, 0], [8.5, 0]),
+      step(14120, ground, [9.6, 12], 41, -4, [20, 9], [18, 9], [2, 0.2], [8.5, 0]),
+      step(14330, ground, [12, 8], 60, -12, [26, 2.5], [23.5, 3.5], [2, 0.5], [7, 0.4]),
+      step(14480, ground, [14.6, 4.4], 80, -4, [30, 0], [26.5, 0], [0.6, 1], [3, 1.6]),
+      step(14620, ground, [16.4, 2], 93, 10, [32, 0.3], [29, 0.2], [-0.6, 1.8], [1.8, 3.6]),
+      step(14850, ground, [17, 1.8], 89, 6, [32.4, 0.4], [30, 0.3], [-0.8, 0.5], [-0.2, 0.8]),
+      step(16700, ground, [17, 1.8], 89, 10, [32.4, 0.4], [30, 0.3], [-0.9, 0.5], [-0.3, 0.6]),
+      // It pushes once more, but there is no strength left. It looks up at the pillar
+      step(17150, ground, [17, 2], 77, 2, [31.2, 0.2], [29, 0], [-0.9, 0.5], [-0.3, 0.6]),
+      step(17450, ground, [17, 1.8], 89, 10, [31.2, 0.3], [29.6, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
+      step(18400, ground, [17, 1.8], 89, 10, [31.2, 0.3], [29.6, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
+      step(19300, ground, [17, 1.9], 83, -24, [31.6, 0.3], [30, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
+      ...crawl(20300, [9, 8, 6, 5]),
     ];
   };
 
