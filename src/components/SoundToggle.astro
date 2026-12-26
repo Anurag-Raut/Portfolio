@@ -86,7 +86,11 @@
     tone(time(boot, '--start'), 55, 0.5, 0.3, 'sawtooth', undefined, bootSounds);
     hiss(time(boot, '--glitch'), 1400, 0.2, 0.7, bootSounds);
   });
-  addEventListener('boot-close', () => bootSounds?.disconnect());
+  addEventListener('boot-close', () => {
+    bootSounds?.disconnect();
+    // The red beam that scans the boot screen away.
+    if (context?.state === 'running') hiss(context.currentTime, 700, 0.55, 0.5);
+  });
 
   // A short tick when the pointer reaches a link, a button or a calendar day.
   document.addEventListener('pointerover', (event) => {
