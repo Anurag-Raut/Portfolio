@@ -15,8 +15,6 @@ const at = (time: number) => `--at: ${time}ms`;
 
 const rows = [['Frontend', 'React, React Native'], ['Backend', 'Node.js'], ['Systems', 'C++, Go'], ['Persona', 'ANURAG']];
 
-// The emblem, a flame. R = red, C = cyan.
-const flame = ['.....R.....', '....RR.....', '....RRR....', '..R.RRRR...', '..RRRRRR.R.', '.RRRRCRRRR.', '.RRRCCRRRR.', 'RRRRCCCRRRR', 'RRRCCCCCRRR', 'RRRCC.CCRRR', '.RRCC.CCRR.', '..RRC.CRR..', '...RR.RR...'];
 const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
 ---
 
@@ -32,9 +30,8 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
     <div class="picture">
       <div class="title">
         <div class="emblem" style={at(times.emblem)}>
-          <svg viewBox="0 0 11 13" shape-rendering="crispEdges">
-            {flame.flatMap((row, y) => [...row].map((cell, x) => cell !== '.' && <rect x={x} y={y} width="1" height="1" class={cell === 'R' ? 'fill-accent' : 'fill-accent-secondary'} />))}
-          </svg>
+          <!-- The kanji 門, a gate, as in favicon.svg -->
+          <svg viewBox="1 1 14 14" shape-rendering="crispEdges" class="fill-none stroke-accent"><path d="M1.5 15V1.5h5v4h-5M1.5 3.5h5M12 14.5h2.5v-13h-5v4h5M9.5 3.5h5" /></svg>
           <p>RTR<i>P</i></p>
         </div>
         <p class="sparks show" style={at(times.title)}><span>+</span><span>+</span><span>+</span></p>
@@ -147,7 +144,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   .struck::after { content: ''; @apply absolute -inset-x-[0.15em] top-1/2 h-[0.1em] origin-left bg-white; animation: strike 120ms steps(4) var(--at) backwards; }
   .title { @apply flex items-center; gap: 0.7em; margin-bottom: 0.4em; }
   .emblem { @apply flex flex-col items-center text-accent; animation: wipe-up 160ms steps(6) var(--at) both; }
-  .emblem svg { height: 2.7em; }
+  .emblem svg { height: 2.7em; margin-bottom: 0.25em; }
   .emblem p { @apply font-bold; font-size: 1.25em; line-height: 1; letter-spacing: 0.08em; transform: skewX(-14deg); }
   .emblem i { @apply not-italic text-accent-secondary; }
   .sparks { @apply flex flex-col text-accent; line-height: 1.15; }
