@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2400" height="344" viewBox="0 0 2400 344">
   <!-- Made by scripts/hero-art.py -->
-  <linearGradient id="dune" x2="0" y2="1"><stop stop-color="#3a0707"/><stop offset=".6" stop-color="#1a0405"/></linearGradient>
-  <polygon opacity="0.4" points="116,130 140,135 154,234 130,234"/>
-  <polygon opacity="0.25" points="303,183 313,185 310,231 300,231"/>
-  <polygon opacity="0.35" points="443,156 461,160 448,238 430,238"/>
-  <polygon opacity="0.25" points="776,166 787,168 791,218 780,218"/>
-  <polygon opacity="0.35" points="1221,137 1237,140 1252,223 1236,223"/>
-  <polygon opacity="0.22" points="1310,193 1319,195 1321,231 1312,231"/>
-  <polygon opacity="0.35" points="1402,167 1420,170 1402,237 1384,237"/>
-  <polygon opacity="0.2" points="1454,212 1462,213 1460,240 1452,240"/>
-  <polygon opacity="0.25" points="1794,165 1807,168 1813,223 1800,223"/>
-  <polygon opacity="0.35" points="1952,133 1972,137 1985,225 1965,225"/>
-  <polygon opacity="0.2" points="2113,180 2122,182 2119,218 2110,218"/>
-  <polygon opacity="0.35" points="2265,141 2287,146 2272,219 2250,219"/>
-  <path fill="url(#dune)" d="M0 224.2 40 228.8 80 228.9 120 226.4 160 225.4 200 226.5 240 226.3 280 223.7 320 222.5 360 225.2 400 229.3 440 230.3 480 228.3 520 226.8 560 226.7 600 224.7 640 218.8 680 212.2 720 209.3 760 209.7 800 209.5 840 208.1 880 208.8 920 213.1 960 217.5 1000 218.2 1040 216.3 1080 215.8 1120 217.4 1160 217.8 1200 215.8 1240 214.9 1280 218.4 1320 224.2 1360 227.9 1400 229.1 1440 230.9 1480 234.2 1520 235.4 1560 231.9 1600 226.3 1640 223.1 1680 222.3 1720 220.5 1760 217.0 1800 215.3 1840 217.5 1880 220.5 1920 220.1 1960 217.0 2000 214.9 2040 214.8 2080 213.3 2120 209.0 2160 205.3 2200 206.2 2240 210.4 2280 213.6 2320 215.3 2360 218.5 2400 224.2 2400 344 0 344Z"/>
+  <linearGradient id="sand" x2="0" y2="1"><stop offset=".86" stop-color="#fff"/><stop offset="1"/></linearGradient>
+  <mask id="buried" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#sand)"/></mask>
+  <polygon mask="url(#buried)" fill="#6c0b04" points="1453,162 1461,163 1460,184 1452,184"/>
+  <polygon mask="url(#buried)" fill="#660b05" points="1310,152 1319,153 1321,188 1312,188"/>
+  <polygon mask="url(#buried)" fill="#5e0b06" points="777,146 788,147 791,194 780,194"/>
+  <polygon mask="url(#buried)" fill="#640b05" points="303,148 313,149 310,190 300,190"/>
+  <polygon mask="url(#buried)" fill="#5e0b06" points="1796,144 1808,145 1812,194 1800,194"/>
+  <polygon mask="url(#buried)" fill="#660b05" points="2113,156 2122,157 2119,188 2110,188"/>
+  <polygon mask="url(#buried)" fill="#4c0f0c" points="1221,134 1238,136 1253,222 1236,222"/>
+  <polygon mask="url(#buried)" fill="#480b08" points="1403,146 1422,148 1403,228 1384,228"/>
+  <polygon mask="url(#buried)" fill="#4c0f0c" points="443,140 461,142 448,230 430,230"/>
+  <polygon mask="url(#buried)" fill="#480b08" points="1952,134 1972,136 1985,232 1965,232"/>
+  <polygon mask="url(#buried)" fill="#3a0904" points="110,136 144,140 164,296 130,296"/>
+  <polygon mask="url(#buried)" fill="#3a0904" points="2266,144 2298,148 2282,290 2250,290"/>
 </svg>

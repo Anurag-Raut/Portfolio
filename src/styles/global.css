@@ -55,7 +55,7 @@
       url('/images/dunes.svg') center bottom / 2400px 110px repeat-x,
       url('/images/gate.svg') right 5vw bottom 16px / 440px 213px no-repeat,
       url('/images/desert.svg') center bottom / 2400px 344px repeat-x,
-      linear-gradient(theme('colors.canvas'), #180506 26%, #330708 48%, #5e0a09 72%);
+      linear-gradient(theme('colors.canvas'), #680f06 14%, #770c06 34%, #7b0b06 52%, #8d0d02 60%, #ab0f01 73%, #8f0c01);
   }
   /* The same gate in very faint red light, fixed behind the blog pages */
   .gate-backdrop {
