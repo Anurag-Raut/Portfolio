@@ -114,6 +114,20 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
     };
     addEventListener('replay-boot', play);
 
+    // The promise in the footer links to #reboot, from any page. It starts everything again,
+    // and the desert forgets the figure that failed.
+    const reboot = () => {
+      if (location.hash !== '#reboot') return false;
+      history.replaceState(null, '', location.pathname);
+      try { localStorage.removeItem('traveler'); } catch { /* No storage: there is nothing to forget */ }
+      scrollTo({ top: 0, behavior: 'instant' });
+      dispatchEvent(new Event('reboot'));
+      play();
+      return true;
+    };
+    addEventListener('hashchange', reboot);
+    if (reboot()) return;
+
     const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
     try {
       if (sessionStorage.getItem('booted') && !reloaded) return;
