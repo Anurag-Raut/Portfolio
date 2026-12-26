@@ -106,10 +106,15 @@
 .prose .mermaid::before { content: '図 ' counter(diagram, decimal-leading-zero); @apply mb-4 block w-fit bg-text px-3 font-pixel text-sm text-canvas; }
 .prose .mermaid svg { max-width: 100%; height: auto; margin: 0 auto; }
 
+/* The hill, instead of the middle of the desert */
+@media (max-width: 1119px) {
+  .hero-band { background-position: -618px bottom, right 5vw bottom 16px, center bottom, 0 0; }
+}
+
 @media (max-width: 639px) {
   html { scroll-padding-top: 7rem; }
   .content-wrapper { padding-top: 40px; padding-bottom: 40px; }
   .section-hint { display: none; }
-  .hero-band { background-size: 1680px 77px, 310px 150px, 1560px 224px, auto; background-position: center bottom, right -40px bottom 10px, center bottom, 0 0; }
+  .hero-band { background-size: 1680px 77px, 310px 150px, 1560px 224px, auto; background-position: -433px bottom, right -40px bottom 10px, center bottom, 0 0; }
   .gate-backdrop { @apply hidden; }
 }

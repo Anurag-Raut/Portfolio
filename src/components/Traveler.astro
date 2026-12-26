@@ -17,14 +17,15 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
 
 <!--
   A small black silhouette limps in from the left edge. A few steps down the hill its leg fails.
-  It falls, cannot stand up again, drags itself to the first pillar with one hand, and rests there. A narrow screen does not show the hill,
-  so there it just collapses before the pillar. With reduced motion, it already rests.
+  It falls, cannot stand up again, drags itself to the first pillar, and rests there.
+  A narrow screen shows the hill instead of the middle of the desert, and the walk starts on its top.
+  With reduced motion, it already rests.
   A visitor who saw it fail gets another ending on the next visit: the one that failed still sits at the pillar, and a new one
   passes it, climbs the steps and goes through the gate.
 -->
 <svg class="traveler" viewBox="0 0 2400 110" aria-hidden="true" data-heights={JSON.stringify(heights)}>
-  <path class="stone" d="M1306 30 1332 35 1328 90H1298Z" />
-  <path class="stone rest" transform={`translate(980 ${heights[32]})`} d="M8-58 28-62 32 12H6Z" />
+  <path class="stone second" d="M1306 30 1332 35 1328 90H1298Z" />
+  <path class="stone" transform={`translate(885 ${(heights[29] + heights[30]) / 2})`} d="M8-58 28-62 32 12H6Z" />
 
   <g class="figure">
     <g class="thigh far"><path d={thigh} /><path class="shin far" d={shin} /></g>
@@ -40,7 +41,6 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
 <script>
   const scene = document.querySelector<SVGSVGElement>('.traveler')!;
   const figure = scene.querySelector<SVGGElement>('.figure')!;
-  const stone = scene.querySelector('.rest')!;
   const heights: number[] = JSON.parse(scene.dataset.heights!);
 
   // Places are [x from the pillar, height above the sand]. Angles are degrees from upright, and positive leans right.
@@ -88,12 +88,12 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   type Stride = { kind: Kind; index: number; at: number; time: number; turn: number; from: ReturnType<typeof stance>; to: ReturnType<typeof stance> };
   let strides: Stride[] = [];
   let track: Point[] = []; // Where the hip is, as [time, x], from the last moment to the first
-  /** Plans the strides up to `stop`. `next` is the first place of the hip after the walk, so that it leaves the walk at the right speed. */
-  const planWalk = (stop: number, next: Point) => {
+  /** Plans the strides from `start` up to `stop`. `next` is the first place of the hip after the walk, so that it leaves the walk at the right speed. */
+  const planWalk = (start: number, stop: number, next: Point) => {
     strides = [];
     // The brave walk stumbles on the hill but stays up, bows to the one at the pillar, and stands still inside the gate.
     const moments: [number, Kind][] = brave ? [[gate.sill - end, 'stand'], [-34, 'bow'], [FALL + 15, 'stumble']] : [];
-    for (let index = 0, at = 0, to = stance(0, stop); to.x > edge - end - 20; index++) {
+    for (let index = 0, at = 0, to = stance(0, stop); to.x > start; index++) {
       const moment = moments[0] && to.x <= moments[0][0] ? moments.shift()![1] : 'limp';
       const kind = brave ? moment : rests.includes(index) ? 'rest' : special[index % 17] ?? 'limp';
       let length = { limp: (brave ? 20 : 14) + 5 * vary(index, 5), stumble: 17, rest: 0, look: 14, bow: 0, stand: 0 }[kind];
@@ -177,7 +177,8 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
    * the body slides up to them, with dead legs. As the strength goes, the pulls get shorter and the rests longer.
    * Then it climbs the stone with one hand, turns on its hip, and sinks back against it.
    */
-  const crawl = (at: number, pulls: number[]): Step[] => {
+  const crawl = (at: number): Step[] => {
+    const pulls = [9, 8, 6, 5];
     const dragged: Step[] = [];
     let x = -10 - pulls.reduce((sum, pull) => sum + pull, 0);
     pulls.forEach((pull, index) => {
@@ -215,21 +216,6 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
       { at: at + 7700, facing: -1, hip: [2.6, 1.9], torso: 2, head: -30, nearHand: [-2, 0.4], farHand: [-5.8, 7.6], nearFoot: [-15, 0.2], farFoot: [-7, 0] },
     ];
   };
-
-  /** The end on a screen without the hill: the knees give out just before the pillar. */
-  const collapse = (): Step[] => [
-    { at: 0, facing: 1, ...walkPose(0) },
-    // It stops and sways
-    { at: 800, facing: 1, hip: [-43, 15.8], torso: 25, head: 20, nearHand: [-37, 11], farHand: [-38, 12], nearFoot: [-40, 0], farFoot: [-46, 0] },
-    { at: 1500, facing: 1, hip: [-44, 16.6], torso: 10, head: 2, nearHand: [-41, 14], farHand: [-43, 14], nearFoot: [-40, 0], farFoot: [-46, 0] },
-    // The knees give out
-    { at: 2050, facing: 1, hits: true, hip: [-34.5, 8.6], torso: 14, head: 24, nearHand: [-31, 6.5], farHand: [-32, 6], nearFoot: [-42.5, 0.5], farFoot: [-44.5, 0.5] },
-    { at: 2700, facing: 1, hip: [-34.5, 8.3], torso: 22, head: 30, nearHand: [-29, 5.5], farHand: [-30, 5], nearFoot: [-42.5, 0.5], farFoot: [-44.5, 0.5] },
-    // It falls on its hands, and the arms give out too
-    { at: 3150, facing: 1, hits: true, hip: [-32.5, 6], torso: 76, head: 0, nearHand: [-17.5, 0], farHand: [-19.5, 0], nearFoot: [-46, 0.4], farFoot: [-45, 0.6] },
-    ...[3400, 3900].map((at): Step => ({ at, facing: 1, hits: at === 3400, hip: [-31, 1.8], torso: 88, head: 10, nearHand: [-14.5, 0.4], farHand: [-18, 0.2], nearFoot: [-48.9, 0.5], farFoot: [-48.3, 0.6] })),
-    ...crawl(4700, [8, 7, 6]),
-  ];
 
   /**
    * The fall on the hill. The hurt leg gives way, and in less than a second the body is face down in the sand.
@@ -289,7 +275,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
       step(14250, ground, [17, 1.8], 89, 10, [31.2, 0.3], [29.6, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
       step(14700, ground, [17, 1.8], 89, 10, [31.2, 0.3], [29.6, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
       step(15400, ground, [17, 1.9], 83, -24, [31.6, 0.3], [30, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
-      ...crawl(16300, [9, 8, 6, 5]),
+      ...crawl(16300),
     ];
   };
 
@@ -322,31 +308,29 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     };
   };
 
-  let edge = 0;
-  let end = 0;
+  const end = 885; // The place of the pillar, at the foot of the hill
   // The way through the gate: the foot of its steps, its sill, and the sand behind it, as [x, y] in this picture.
   const gate = { path: [] as Point[], sill: 0 };
 
-  /** Plans everything for the screen width. The pillar stands at the foot of the hill, or a third of the way across a screen that does not show the hill. */
+  /** Plans everything for the screen width. */
   const place = () => {
-    const width = innerWidth * (2400 / scene.getBoundingClientRect().width);
-    edge = 1200 - width / 2;
+    const { left: offset, width: size } = scene.getBoundingClientRect();
+    const unit = 2400 / size;
+    const edge = -offset * unit; // The first place that the screen shows
     // The size and place of gate.svg are in global.css.
     const small = innerWidth < 640;
     const { clientWidth } = scene.parentElement!;
     const [scale, left, bottom] = small ? [310 / 620, clientWidth + 40 - 310, 10] : [440 / 620, clientWidth - innerWidth * 0.05 - 440, 16];
-    const unit = width / innerWidth;
-    const onGate = ([x, y]: Point): Point => [1200 + (left + x * scale - clientWidth / 2) * unit, 110 - (bottom + (300 - y) * scale) * unit];
+    const onGate = ([x, y]: Point): Point => [edge + (left + x * scale) * unit, 110 - (bottom + (300 - y) * scale) * unit];
     gate.path = ([[318, 290], [326, 282], [403, 229], [470, 227], [570, 285]] as Point[]).map(onGate);
     gate.sill = onGate([437, 0])[0];
 
-    const hill = edge < 640;
-    end = hill ? 885 : edge + width / 3;
-    stone.setAttribute('transform', `translate(${end} ${groundAt(end)})`);
-    const stop = brave ? edge + width + 30 - end : hill ? FALL : -44;
-    planWalk(stop, hill || brave ? [280, stop + 4] : [800, stop + 1]);
+    // It walks in from the left, or starts on the top of the hill when the screen is narrow.
+    const start = innerWidth < 1120 ? -235 : edge - end - 20;
+    const stop = brave ? edge + clientWidth * unit + 30 - end : FALL;
+    planWalk(start, stop, [280, stop + 4]);
     // The last moment of the walk is a step too, so that the fall starts at the speed of the walk.
-    steps = [{ at: -16, facing: 1, ...walkPose(-16) }, ...(hill ? fall(FALL) : collapse())];
+    steps = [{ at: -16, facing: 1, ...walkPose(-16) }, ...fall(FALL)];
   };
 
   /** The height of the sand, or of the gate's steps where they are higher. */
@@ -469,7 +453,12 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
 <style>
   .traveler { @apply pointer-events-none absolute bottom-0 left-1/2 max-w-none -translate-x-1/2 overflow-visible; width: 2400px; height: 110px; }
   .stone { fill: theme('colors.canvas'); }
-  @media (max-width: 639px) { .traveler { width: 1680px; height: 77px; } }
+  /* A narrow screen shows the hill, not the middle. The dunes in global.css move with it. The second stone would stand in the gate. */
+  @media (max-width: 1119px) {
+    .traveler { @apply left-[-618px] translate-x-0; }
+    .second { @apply hidden; }
+  }
+  @media (max-width: 639px) { .traveler { @apply left-[-433px]; width: 1680px; height: 77px; } }
   :is([data-state='wait'], [data-state='gone']) .figure:not(.past) { visibility: hidden; }
 
   .thigh, .torso { transform-origin: 0 -18px; }
