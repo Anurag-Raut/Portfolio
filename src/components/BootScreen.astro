@@ -25,7 +25,7 @@ const letters = [...command].map((letter, index) => {
 const tear = clock + 150;
 const start = tear + 110;
 const times = { emblem: start, title: start + 110, system: start + 200, launch: start + 290, serial: start + 350, memory: start + 400, glitch: start + 470, rows: start + 570 };
-const length = start + 880;
+const length = start + 820;
 const at = (time: number) => `--at: ${time}ms`;
 
 const rows = [['Frontend', 'React, React Native'], ['Backend', 'Node.js'], ['Systems', 'C++, Go'], ['Persona', 'ANURAG']];
@@ -37,7 +37,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
 
 <!--
   Boot sequence on an old tube monitor: a typed ssh command, then the system screen in blocks, one picture tear,
-  and a red beam that scans it away to show the page. It takes about three seconds.
+  and a dark moment that lifts in coarse steps to show the page. It takes about three seconds.
   Hidden unless the script below runs, so the page never depends on JavaScript.
 -->
 <div id="boot" aria-hidden="true" data-length={length} style={`--start: ${start}ms; --glitch: ${times.glitch}ms`}>
@@ -78,7 +78,6 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
 
     <div class="glass"></div>
   </div>
-  <div class="beam"></div>
 </div>
 
 <script is:inline>
@@ -98,7 +97,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
         closed = true;
         events.forEach((name) => removeEventListener(name, close));
         boot.classList.add('play', 'off');
-        setTimeout(() => boot.classList.remove('on', 'play', 'off'), 550);
+        setTimeout(() => boot.classList.remove('on', 'play', 'off'), 900);
         dispatchEvent(new Event('boot-close'));
       };
       boot.classList.add('on');
@@ -127,10 +126,9 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
 <style>
   #boot { display: none; }
   #boot.on { @apply fixed inset-0 z-50 block bg-black; }
-  /* The exit: a red beam scans down the screen, and the page is there behind it */
-  #boot.off { @apply pointer-events-none; animation: scan-away 550ms cubic-bezier(0.45, 0, 0.35, 1) both; }
-  .beam { @apply absolute inset-x-0 top-0 hidden h-full; background: linear-gradient(to bottom, #fff 0 1px, theme('colors.accent') 1px 4px, rgb(255 46 46 / 0.28) 4px, transparent 110px); }
-  #boot.off .beam { @apply block; animation: beam 550ms cubic-bezier(0.45, 0, 0.35, 1) both; }
+  /* The exit: the text is cut, the screen stays black for a moment, and the dark lifts in a few steps, like on an old console */
+  #boot.off { @apply pointer-events-none; animation: lift 900ms both; }
+  #boot.off .tube { @apply invisible; }
   #boot:not(.play) * { animation-play-state: paused !important; }
 
   /* Everything is sized from the screen. The lit area is an ellipse that the screen cuts off, like a bulging tube. */
@@ -200,8 +198,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
     .cross, .strip-system { @apply hidden; }
   }
 
-  @keyframes scan-away { from { clip-path: inset(0); } to { clip-path: inset(100% 0 0); } }
-  @keyframes beam { from { transform: none; } to { transform: translateY(100%); } }
+  @keyframes lift { from { opacity: 1; } 25% { opacity: 1; animation-timing-function: steps(7); } to { opacity: 0; } }
   @keyframes strike { from { transform: scaleX(0); } }
   @keyframes dim { to { color: rgb(255 46 46 / 0.5); } }
   @keyframes show { from { opacity: 0; } }
