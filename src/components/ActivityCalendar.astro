@@ -16,32 +16,21 @@ const months = weekStarts
   .filter(({ week, name }, index, all) => week === 0 || name !== all[index - 1].name)
   .filter(({ week }, index, all) => (all[index + 1]?.week ?? weekStarts.length) - week >= 3);
 
-// Two halves of a year. They stand next to each other as one calendar, and below each other on a phone, where a whole year is too small.
-const half = Math.ceil(weekStarts.length / 2);
-const cells = days.map((day, index) => ({ ...day, index, week: Math.floor((index + firstRow) / 7) }));
-const halves = [0, half].map((start) => ({
-  weeks: Math.min(half, weekStarts.length - start),
-  months: months.filter(({ week }) => week >= start && week < start + half).map(({ week, name }) => ({ name, column: week - start + 1 })),
-  days: cells.filter(({ week }) => week >= start && week < start + half),
-}));
-
 const formatDate = (date: string) => new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 // An empty day reads like a dead radio channel. The step of 5 gives neighbouring days different messages.
 const silence = ['Out of service', 'No contact established', 'No signal', 'Unit on standby', 'Carrier lost', 'No response', 'Station silent', 'Transmission ended'];
 const levelColors = ['bg-border', 'bg-accent/30', 'bg-accent/50', 'bg-accent/75', 'bg-accent'];
 ---
 
-<div role="img" class="halves" style={`--half: ${half}; --all: ${weekStarts.length}`} aria-label={label}>
-  {halves.map((part) => (
-    <div style={`--weeks: ${part.weeks}`}>
-      <div class="calendar mb-2 font-mono text-[10px] leading-none text-muted">
-        {part.months.map(({ column, name }) => <span class="w-0" style={`grid-column: ${column}`}>{name}</span>)}
-      </div>
-      <div class="calendar calendar-days">
-        {part.days.map((day) => <span data-note={[formatDate(day.date), ...(day.level === 0 ? [silence[(day.index * 5) % silence.length]] : day.note)].join('\n')} data-secret={day.secret?.join('\n')} data-level={day.level} style={day.index === 0 && firstRow ? `grid-row-start: ${firstRow + 1}` : undefined} class:list={['aspect-square', levelColors[day.level]]} />)}
-      </div>
+<div class="swipe">
+  <div role="img" class="year" style={`--weeks: ${weekStarts.length}`} aria-label={label}>
+    <div class="calendar mb-2 font-mono text-[10px] leading-none text-muted">
+      {months.map(({ week, name }) => <span class="w-0" style={`grid-column: ${week + 1}`}>{name}</span>)}
     </div>
-  ))}
+    <div class="calendar calendar-days">
+      {days.map((day, index) => <span data-note={[formatDate(day.date), ...(day.level === 0 ? [silence[(index * 5) % silence.length]] : day.note)].join('\n')} data-secret={day.secret?.join('\n')} data-level={day.level} style={index === 0 && firstRow ? `grid-row-start: ${firstRow + 1}` : undefined} class:list={['aspect-square', levelColors[day.level]]} />)}
+    </div>
+  </div>
 </div>
 
 <script>
@@ -149,7 +138,7 @@ const levelColors = ['bg-border', 'bg-accent/30', 'bg-accent/50', 'bg-accent/75'
   const close = () => {
     if (chosen) hide();
   };
-  addEventListener('scroll', close, { passive: true });
+  addEventListener('scroll', close, { passive: true, capture: true }); // Also when a calendar scrolls
   addEventListener('resize', close);
 </script>
 
@@ -197,12 +186,22 @@ const levelColors = ['bg-border', 'bg-accent/30', 'bg-accent/50', 'bg-accent/75'
 </style>
 
 <style>
-  .halves { @apply grid gap-4; }
-  .calendar { display: grid; grid-template-columns: repeat(var(--half), minmax(0, 1fr)); column-gap: 3px; }
+  .calendar { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); column-gap: 3px; }
   .calendar-days { grid-template-rows: repeat(7, auto); grid-auto-flow: column; row-gap: 3px; }
-  @media (min-width: 640px) {
-    /* The first half gets its share of the width, so that all days have the same size */
-    .halves { grid-template-columns: calc((100% + 3px) * var(--half) / var(--all) - 3px) minmax(0, 1fr); gap: 3px; }
-    .calendar { grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); }
+  /* A whole year is too small on a phone, so there it scrolls sideways. From right to left, it opens at the latest days. */
+  @media (max-width: 639px) {
+    /* Chrome takes a swipe past the end of the calendar as "go back", and only the page itself can stop that */
+    :global(html) { @apply overscroll-x-none; }
+    .swipe {
+      @apply overflow-x-auto pb-1; direction: rtl; scrollbar-width: none;
+      /* The left side fades while there is more to see. Browsers without scroll timelines show no fade. */
+      -webkit-mask: linear-gradient(to right, transparent, #000 48px) no-repeat; mask: linear-gradient(to right, transparent, #000 48px) no-repeat;
+      animation: uncover linear both; animation-timeline: scroll(self inline);
+    }
+    .year { direction: ltr; width: calc(var(--weeks) * 14px - 3px); }
+  }
+  @keyframes uncover {
+    from, 88% { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-position: 0 0; mask-position: 0 0; }
+    to { -webkit-mask-size: calc(100% + 48px) 100%; mask-size: calc(100% + 48px) 100%; -webkit-mask-position: -48px 0; mask-position: -48px 0; }
   }
 </style>
