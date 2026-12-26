@@ -325,40 +325,9 @@ def gojs():
     return img
 
 
-def skyline():
-    """The hero silhouette: a monumental red gate on a ridge, with a magpie on top. Transparent background."""
-    img = Image.new("RGBA", (960, 90), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    ink = "#0b0b0d"
-    ridge = [(0, 80), (90, 74), (210, 78), (330, 74), (470, 73), (500, 70), (580, 70), (640, 74), (840, 77), (960, 73)]
-    for x, w, h in ((40, 26, 18), (70, 14, 28), (250, 40, 14), (300, 16, 24), (710, 44, 16), (760, 16, 28), (880, 34, 20)):
-        d.rectangle((x, 76 - h, x + w, 90), ink)
-    # The name and job title sit over x = 360-475, so the gate starts at 508. Phones show x = 382-578.
-    left, right, top, ground = 512, 566, 13, 70
-    d.rectangle((left - 1, top - 1, right + 1, ground), ink)
-    # Smooth slabs, nested so that the gate recedes into the dark. The opening is half transparent.
-    for inset, color in ((0, RED), (8, ink), (9, "#a5161a"), (13, ink), (14, DARK_RED), (17, (11, 11, 13, 170))):
-        d.rectangle((left + inset, top + inset, right - inset, ground), color)
-    d.polygon([(0, 90), *ridge, (960, 90)], ink)
-    # Steps, and red light that falls through the gate
-    for step in range(3):
-        d.line((left - 3 - step * 3, ground + step * 2, right + 3 + step * 3, ground + step * 2), "#a5161a" if step == 0 else DARK_RED)
-    # Magpie on the lintel: body, head, beak, long tail, legs and one pale wing patch
-    x, y = 552, 6
-    d.ellipse((x - 5, y - 3, x + 4, y + 3), ink)
-    d.ellipse((x + 2, y - 6, x + 7, y - 1), ink)
-    d.line((x + 7, y - 4, x + 10, y - 3), ink)
-    d.polygon([(x - 4, y - 1), (x - 17, y + 2), (x - 15, y + 4), (x - 2, y + 3)], ink)
-    d.line((x - 1, y - 1, x - 4, y + 1), WHITE)
-    d.line((x, y + 3, x, y + 6), ink)
-    return img
-
-
 projects = {
     "acos": acos, "tori": tori, "gaten": gaten, "andb": andb, "better-redis": better_redis,
     "interfiles": interfiles, "smtp": smtp, "streamvault": streamvault, "gojs": gojs,
 }
 for name, draw in projects.items():
     draw().resize((W * SCALE, H * SCALE), Image.NEAREST).quantize(32).save(OUT / f"{name}.png", optimize=True)
-# The browser enlarges this one with `image-rendering: pixelated`.
-skyline().save(OUT.parent / "skyline.png", optimize=True)

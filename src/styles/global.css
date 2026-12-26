@@ -49,21 +49,20 @@
   /* A menu panel: thin outline with a thick bar on top. `.plate` is its label. */
   .panel { @apply border border-t-8 border-accent bg-surface p-4 sm:p-5; }
   .plate { @apply inline-block bg-text px-3 font-pixel text-sm uppercase tracking-widest text-canvas; }
-  /* Flat red bands with a black ridge and the red gate. The art is 960x90 and is shown at exactly 3x. */
+  /* A black stone gate against a red glow. The second layer continues the ground on wide screens. */
   .hero-band {
     background:
-      url('/images/skyline.png') center bottom / 2880px 270px no-repeat,
-      linear-gradient(#98100f 0 28%, #b01217 28% 58%, theme('colors.signal') 58%);
-    image-rendering: pixelated;
+      url('/images/gate.svg') center bottom / 1440px 344px no-repeat,
+      linear-gradient(theme('colors.canvas'), theme('colors.canvas')) bottom / 100% 24px no-repeat,
+      linear-gradient(#ea1118, #8c0b10);
   }
-  /* The same skyline in faint red light, fixed behind the blog pages */
-  .skyline-backdrop {
+  /* The same gate in faint red light, fixed behind the blog pages */
+  .gate-backdrop {
     @apply pointer-events-none fixed inset-x-0 bottom-0 bg-accent/10;
-    height: 270px;
+    height: 344px;
     z-index: -1;
-    -webkit-mask: url('/images/skyline.png') center bottom / 2880px 270px repeat-x;
-    mask: url('/images/skyline.png') center bottom / 2880px 270px repeat-x;
-    image-rendering: pixelated;
+    -webkit-mask: url('/images/gate.svg') center bottom / 1440px 344px no-repeat, linear-gradient(#000, #000) bottom / 100% 24px no-repeat;
+    mask: url('/images/gate.svg') center bottom / 1440px 344px no-repeat, linear-gradient(#000, #000) bottom / 100% 24px no-repeat;
   }
   .hazard { height: 10px; background: repeating-linear-gradient(-45deg, theme('colors.accent') 0 10px, theme('colors.canvas') 10px 20px); }
   .stretched-link::after { content: ''; position: absolute; inset: 0; }
@@ -109,5 +108,6 @@
   html { scroll-padding-top: 7rem; }
   .content-wrapper { padding-top: 40px; padding-bottom: 40px; }
   .section-hint { display: none; }
-  .hero-band { background-size: 1920px 180px, auto; }
+  /* Smaller and further right, so the gate stays clear of the name */
+  .hero-band { background-size: 792px 189px, 100% 13px, auto; background-position: calc(50% + 40px) bottom, bottom, 0 0; }
 }
