@@ -1,0 +1,22 @@
+# GitHub and WaniKani activity is read when the site is built, so build it again every day.
+name: Daily deploy
+
+on:
+  schedule:
+    - cron: '17 19 * * *' # 00:47 in India, just after the day ends
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask Cloudflare Pages to build main again
+        run: >
+          curl -sS --fail-with-body -o /dev/null -X POST -F branch=main
+          -H "Authorization: Bearer $TOKEN"
+          "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/portfolio/deployments"
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
