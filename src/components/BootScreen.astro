@@ -143,9 +143,10 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   .struck { @apply relative; animation: dim 1ms linear var(--at) forwards; }
   .struck::after { content: ''; @apply absolute -inset-x-[0.15em] top-1/2 h-[0.1em] origin-left bg-white; animation: strike 120ms steps(4) var(--at) backwards; }
   .title { @apply flex items-center; gap: 0.7em; margin-bottom: 0.4em; }
-  .emblem { @apply flex flex-col items-center text-accent; animation: wipe-up 160ms steps(6) var(--at) both; }
-  .emblem svg { height: 2.7em; margin-bottom: 0.25em; }
-  .emblem p { @apply font-bold; font-size: 1.25em; line-height: 1; letter-spacing: 0.08em; transform: skewX(-14deg); }
+  .emblem { @apply relative text-accent; animation: wipe-up 160ms steps(6) var(--at) both; }
+  .emblem svg { height: 3.9em; }
+  /* The letters stand in the opening of the gate */
+  .emblem p { @apply absolute left-1/2 top-[66%] font-bold; font-size: 1.15em; line-height: 1; letter-spacing: 0.08em; transform: translate(-50%, -50%) skewX(-14deg); }
   .emblem i { @apply not-italic text-accent-secondary; }
   .sparks { @apply flex flex-col text-accent; line-height: 1.15; }
   .sparks span:nth-child(2) { margin-left: 1.3em; }
