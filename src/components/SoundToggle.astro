@@ -36,6 +36,7 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
   const [deckTime, deckScreen, deckTape, deckPlay] = ['time', 'screen', 'tape', 'play'].map((name) => document.getElementById(`deck-${name}`)!);
   let context: AudioContext | undefined;
   let output: GainNode;
+  let hall: GainNode;
   let dry: GainNode;
   let noise: AudioBuffer;
   let downs: AudioBuffer[];
@@ -154,7 +155,8 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
     for (const channel of [0, 1]) echo.getChannelData(channel).forEach((_, index, samples) => { samples[index] = (Math.random() * 2 - 1) * (1 - index / samples.length) ** 4; });
     const limit = new DynamicsCompressorNode(context, { threshold: -10, ratio: 12 });
     output.connect(limit).connect(context.destination);
-    output.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: 1400 })).connect(new ConvolverNode(context, { buffer: echo })).connect(new GainNode(context, { gain: 0.45 })).connect(limit);
+    hall = new GainNode(context, { gain: 0.45 });
+    output.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: 1400 })).connect(new ConvolverNode(context, { buffer: echo })).connect(hall).connect(limit);
   };
 
   // The deck. YouTube sends the time and the state of the video as messages, and takes commands the same way.
@@ -235,7 +237,7 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
     target.connect(output);
 
     // The machine wakes up: relays, the room, and the drive that searches as each block appears.
-    machineRoom(context.currentTime, Math.max(start, context.currentTime + 0.2), now + Number(boot.dataset.length) / 1000 + 3, target);
+    machineRoom(context.currentTime, Math.max(start, context.currentTime + 0.2), now + Number(boot.dataset.length) / 1000 + 1, target);
     for (const [at, volume] of [[start - 0.11, 0.9], [start + 0.05, 0.35], [glitch, 0.6]]) if (!over(at)) relay(at, volume, target);
     for (const block of boot.querySelectorAll<HTMLElement>('.picture .show')) {
       const at = time(block, '--at');
@@ -244,13 +246,14 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
     if (!over(glitch)) hiss(glitch, 900, 0.16, 0.6, target);
   };
   addEventListener('boot-play', bootEffects);
-  // The end is quiet: one relay opens, and the machine room fades away below the music.
+  // The machine room and its echo go silent with the boot screen, so nothing plays below the music.
+  // The hall opens again when the echo, which is three seconds long, is over.
   addEventListener('boot-close', () => {
-    if (context?.state === 'running' && bootSounds) {
+    if (context && bootSounds) {
       const now = context.currentTime;
-      bootSounds.gain.setValueAtTime(1, now);
-      bootSounds.gain.setTargetAtTime(0, now + 0.05, 0.7);
-      relay(now, 0.16);
+      bootSounds.gain.setTargetAtTime(0, now, 0.1);
+      hall.gain.setTargetAtTime(0, now, 0.1);
+      hall.gain.setTargetAtTime(0.45, now + 4, 0.1);
     }
     if (!waiting) playSong(); // A blocked player would not start by itself later
   });
