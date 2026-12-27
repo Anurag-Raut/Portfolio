@@ -7,10 +7,10 @@ const posts = await getCollection('blog', ({ data }) => !data.draft);
 const version = Astro.generator.replace('Astro v', '');
 const serial = `${new Date().toISOString().slice(2, 10)}-P${projects.length}-A${posts.length}-ANURAG-RAUT`;
 
-const start = 180;
-const times = { emblem: start, title: 420, system: 760, launch: 1060, serial: 1180, memory: 1340, glitch: 1640, rows: 1900 };
-const rowTime = (index: number) => times.rows + 120 * index;
-const length = 2950;
+const start = 120;
+const times = { emblem: start, title: 240, system: 420, launch: 560, serial: 620, memory: 700, glitch: 840, rows: 960 };
+const rowTime = (index: number) => times.rows + 60 * index;
+const length = 1500; // The dark then lifts in 500 ms
 const at = (time: number) => `--at: ${time}ms`;
 
 const rows = [['Frontend', 'React, React Native'], ['Backend', 'Node.js'], ['Systems', 'C++, Go'], ['Persona', 'ANURAG']];
@@ -20,7 +20,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
 
 <!--
   Boot sequence on an old tube monitor: the system screen comes up in blocks, with one picture tear,
-  and a dark moment that lifts in coarse steps to show the page. It takes about three seconds.
+  and a dark moment that lifts in coarse steps to show the page. It takes two seconds.
   Hidden unless the script below runs, so the page never depends on JavaScript.
 -->
 <div id="boot" aria-hidden="true" data-nosnippet data-length={length} style={`--start: ${start}ms; --glitch: ${times.glitch}ms`}>
@@ -78,7 +78,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
         closed = true;
         events.forEach((name) => removeEventListener(name, close));
         boot.classList.add('play', 'off');
-        setTimeout(() => boot.classList.remove('on', 'play', 'off'), 900);
+        setTimeout(() => boot.classList.remove('on', 'play', 'off'), 500);
         dispatchEvent(new Event('boot-close'));
       };
       boot.classList.add('on');
@@ -123,7 +123,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   #boot { display: none; }
   #boot.on { @apply fixed inset-0 z-50 block bg-black; }
   /* The exit: the text is cut, the screen stays black for a moment, and the dark lifts in a few steps, like on an old console */
-  #boot.off { @apply pointer-events-none; animation: lift 900ms both; }
+  #boot.off { @apply pointer-events-none; animation: lift 500ms both; }
   #boot.off .tube { @apply invisible; }
   #boot:not(.play) * { animation-play-state: paused !important; }
 
@@ -154,7 +154,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   .gap { margin-top: 1.2em; }
   .serial { margin-top: 2.6em; }
   .cross { @apply absolute text-white/30; }
-  .cross.covered { animation: show 1ms linear var(--at) both, hide 1ms linear calc(var(--start) + 880ms) forwards; }
+  .cross.covered { animation: show 1ms linear var(--at) both, hide 1ms linear calc(var(--start) + 440ms) forwards; }
 
   /* Displaced strips flash white, then burn out in red */
   .strip { @apply absolute; animation: burn 480ms linear var(--glitch) both; }
