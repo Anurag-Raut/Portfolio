@@ -44,7 +44,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   const heights: number[] = JSON.parse(scene.dataset.heights!);
 
   // Places are [x from the pillar, height above the sand]. Angles are degrees from upright, and positive leans right.
-  const FALL = -159; // Where the leg fails: at the edge behind the top of the hill, where the long slope begins
+  const FALL = -175; // Where the foot catches: on the top of the hill, so that the figure staggers over the edge of the long slope
   type Point = [number, number];
   type Pose = { hip: Point; torso: number; head: number; nearHand: Point; farHand: Point; nearFoot: Point; farFoot: Point };
   type Step = Pose & { at: number; facing: 1 | -1; hits?: boolean }; // `hits`: it arrives at full speed, and stops dead
@@ -81,9 +81,8 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   };
 
   // The walk, planned backwards from the place where it ends. Most strides limp, and some are special.
-  type Kind = 'limp' | 'stumble' | 'rest' | 'look' | 'bow' | 'stand';
-  const special: Record<number, Kind> = { 1: 'stumble', 7: 'look', 10: 'stumble', 13: 'look' }; // These repeat every 17 strides
-  const rests = [5, 24]; // It stops for breath only here, counted back from the end
+  type Kind = 'limp' | 'stumble' | 'look' | 'bow' | 'stand';
+  const special: Record<number, Kind> = { 7: 'look', 10: 'stumble', 13: 'look' }; // These repeat every 17 strides
   // `turn` is the part of the stride that the far leg needs for its step
   type Stride = { kind: Kind; index: number; at: number; time: number; turn: number; from: ReturnType<typeof stance>; to: ReturnType<typeof stance> };
   let strides: Stride[] = [];
@@ -95,8 +94,8 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     const moments: [number, Kind][] = brave ? [[gate.sill - end, 'stand'], [-34, 'bow'], [FALL + 15, 'stumble']] : [];
     for (let index = 0, at = 0, to = stance(0, stop); to.x > start; index++) {
       const moment = moments[0] && to.x <= moments[0][0] ? moments.shift()![1] : 'limp';
-      const kind = brave ? moment : rests.includes(index) ? 'rest' : special[index % 17] ?? 'limp';
-      let length = { limp: (brave ? 20 : 14) + 5 * vary(index, 5), stumble: 17, rest: 0, look: 14, bow: 0, stand: 0 }[kind];
+      const kind = brave ? moment : special[index % 17] ?? 'limp';
+      let length = { limp: (brave ? 20 : 14) + 5 * vary(index, 5), stumble: 17, look: 14, bow: 0, stand: 0 }[kind];
       // It climbs the gate with short steps.
       const climbs = brave && end + to.x > gate.path[0][0] && end + to.x < gate.path[4][0] + 20;
       if (climbs) length = Math.min(length, 13 + 3 * vary(index, 5));
@@ -104,7 +103,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
       if (groundAt(end + to.x) - groundAt(end + to.x - length) > 2.5) length = Math.min(length, 12 + 3 * vary(index, 5));
       // The step before it stands still ends exactly at that place.
       if (moments[0]?.[1] === 'stand' || moments[0]?.[1] === 'bow') length = Math.min(length, to.x - moments[0][0]);
-      const time = { limp: (brave ? 1150 : 1450) + (brave ? 200 : 400) * vary(index, 6) + (brave ? 0 : 40 * Math.max(0, 8 - index)), stumble: 2100, rest: 3800, look: 2300, bow: 4200, stand: 3600 }[kind];
+      const time = { limp: (brave ? 1150 : 1450) + (brave ? 200 : 400) * vary(index, 6) + (brave ? 0 : 40 * Math.max(0, 8 - index)), stumble: 1600, look: 2300, bow: 4200, stand: 3600 }[kind];
       const from = stance(index + 1, to.x - length);
       if (climbs) from.back = 3;
       if (!length) from.back = to.back = 0; // It stands still with both feet close
@@ -132,9 +131,9 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     const hurt = (phase - turn + 0.05) / (0.93 + 0.07 * vary(index, 8) - turn);
     // Special strides add their own movement, which comes and goes
     const strong = smooth(phase * 4) * smooth((1 - phase) * 3);
-    const [stumble, rest, look] = [kind === 'stumble' ? strong : 0, kind === 'rest' ? strong : 0, kind === 'look' || kind === 'stand' ? strong : kind === 'bow' ? -0.6 * strong : 0];
+    const stumble = kind === 'stumble' ? smooth(phase * 6) * smooth((1 - phase) * 1.6) : 0;
+    const look = kind === 'look' || kind === 'stand' ? strong : kind === 'bow' ? -0.6 * strong : 0;
     const moving = to.x > from.x ? 1 : 0;
-    const breath = rest * Math.sin((time / 1000) * Math.PI * 1.5);
 
     // A foot comes up early, behind the body, and lands softly in front of it.
     const lift = (step: number) => moving * bell(1 - (1 - Math.min(1, Math.max(0, step))) ** 1.4);
@@ -148,12 +147,12 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     // The hip is as high as both legs allow, so it is low when the feet are apart. It sinks a little when the hurt leg carries the body.
     const straight = ([foot, height]: Point) => Math.sqrt(17.87 ** 2 - (foot - x) ** 2) + height + groundAt(end + x) - groundAt(end + foot);
     const [a, b] = [straight(near) + 0.4 * lift(hurt), straight(far)];
-    const y = (a + b - Math.hypot(a - b, 0.6)) / 2 - (brave ? 0.2 : 0.5) * moving * bell(good) - 1.2 * stumble - 1.4 * rest + 0.25 * breath;
+    const y = (a + b - Math.hypot(a - b, 0.6)) / 2 - (brave ? 0.2 : 0.5) * moving * bell(good) - 1.2 * stumble;
 
     // The body falls forward onto the hurt leg a moment later, and leans into a climb. The head stays almost still.
     const sway = (brave ? 2 : 5) * moving * bell(phase / (turn + 0.2));
     const climb = 0.5 * (groundAt(end + x - 8) - groundAt(end + x + 8));
-    const lean = mix(from.lean, to.lean, smooth(phase)) + sway + climb + 15 * stumble + 20 * rest - 4 * look + 2 * breath;
+    const lean = mix(from.lean, to.lean, smooth(phase)) + sway + climb + 15 * stumble - 4 * look;
     const [sin, cos] = [Math.sin((lean * Math.PI) / 180), Math.cos((lean * Math.PI) / 180)];
 
     // The arms hang from the shoulder and swing against the legs, a moment later. One hand often holds the ribs.
@@ -165,9 +164,8 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     const nearHand = [mix(free[0], x + 2.5 * sin + 3 * cos, holds), mix(free[1], y + 2.5 * cos - 3 * sin, holds)];
     const farHand = hang(0.08 - swing + 0.6 * stumble);
     return {
-      hip: [x, y], torso: lean, head: mix(from.head, to.head, smooth(phase)) - 0.8 * sway - climb + 6 * stumble + 14 * rest - 24 * look - 3 * breath,
-      // It rests with a hand on the hurt knee
-      nearHand: above(mix(nearHand[0] + 5 * stumble, near[0] + 2.5, rest), mix(nearHand[1] + 3 * stumble, 9.6, rest)),
+      hip: [x, y], torso: lean, head: mix(from.head, to.head, smooth(phase)) - 0.8 * sway - climb + 6 * stumble - 24 * look,
+      nearHand: above(nearHand[0] + 5 * stumble, nearHand[1] + 3 * stumble),
       farHand: above(farHand[0], farHand[1]), nearFoot: near, farFoot: far,
     };
   };
@@ -218,8 +216,8 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   };
 
   /**
-   * The fall on the hill. The hurt leg gives way, and in less than a second the body is face down in the sand.
-   * Nothing stops it there: the speed of the fall carries it down the slope, until the sand has slowed it down.
+   * The fall on the hill. A foot catches, and the figure staggers down the slope and almost finds its balance.
+   * Then the hurt leg gives way, and the body is face down in the sand. Nothing stops it there: the speed of the fall carries it down the slope, until the sand has slowed it down.
    * It lies still, gets up almost to its feet, falls again, and then drags itself to the pillar.
    */
   const fall = (stop: number): Step[] => {
@@ -230,15 +228,25 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     };
     // The slide starts at the speed of the fall, and the sand slows it down evenly. `part` is the part of its time that has passed.
     const slide = (part: number, height: number, ...pose: [number, number, Point, Point, Point, Point]) =>
-      step(620 + 3400 * part, mix(stop + 24.5, ground, 1 - (1 - part) ** 2), [0, height], ...pose);
+      step(1700 + 2900 * part, mix(stop + 53, ground, 1 - (1 - part) ** 2), [0, height], ...pose);
     return [
       { at: 0, facing: 1, ...walkPose(0) },
-      // The other foot catches in the sand, and the whole body topples over the hurt leg. The arms come late
-      step(180, stop, [7.6, 16.4], 22, -8, [15, 14.5], [13, 13.5], [4, 0], [0.5, 1.2]),
-      step(330, stop, [13, 14], 46, -16, [29, 14], [27, 12.5], [4, 0], [4, 1]),
-      step(450, stop, [17.8, 9.4], 68, -20, [35, 5.5], [33, 4], [4.4, 0.2], [5.5, 0.8]),
+      // The good foot swings forward and catches in the sand. The body goes on without it, and the arms fly up
+      step(170, stop, [5.5, 17], 13, 0, [10, 12.5], [4, 11], [4, 0], [0.5, 0.5]),
+      step(270, stop, [9, 16.4], 28, -16, [21.5, 20], [17, 15], [4, 0], [1.2, 0.3]),
+      // The foot comes free, and a long, quick step catches the body
+      step(420, stop, [14.5, 15.4], 38, -22, [30, 27], [10, 20], [5, 0.8], [12, 3.6]),
+      step(560, stop, [20, 14.4], 41, -20, [35, 22], [16, 20], [9, 1.6], [25, 0]),
+      // It throws its chest back, with the arms out. For a moment it stands
+      step(760, stop, [25.5, 16], 15, 2, [18, 24], [37, 27], [18, 1.4], [25, 0]),
+      step(960, stop, [28.8, 16.8], 3, 10, [19, 29], [40, 27], [30, 1.6], [25, 0]),
+      // The hurt leg has to take the next step, and it folds
+      step(1120, stop, [32.8, 15.8], 11, 2, [26, 33], [43, 24], [37, 0], [25.2, 0]),
+      step(1280, stop, [37.6, 13], 28, -14, [50, 22], [48, 18], [37, 0], [26.5, 0.8]),
+      step(1430, stop, [42.6, 8.8], 50, -20, [59, 12.5], [56.5, 11], [37.2, 0.2], [29, 1.4]),
       // The hands hit the sand but cannot hold the body. The chest hits it, and the legs swing up
-      step(530, stop, [20.6, 6], 80, -14, [36.5, 0], [34, 0], [5, 0.6], [6.5, 1.2]),
+      step(1540, stop, [46.6, 5.6], 70, -18, [63, 1], [60.5, 0.8], [37, 0.6], [31, 1.4]),
+      step(1620, stop, [49.4, 3.6], 84, -8, [64.8, 0], [62.4, 0], [36, 1], [33.4, 2.2]),
       slide(0, 2.5, 93, 10, [15.5, 0.2], [13, 0.2], [-16.5, 2.4], [-15.2, 4.6]),
       slide(0.04, 1.9, 91, 2, [16.5, 0.3], [13, 0.2], [-16.6, 3], [-15.2, 6]),
       // The head comes up again, the legs drop, and the hands dig in to slow it down
@@ -250,32 +258,32 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
       slide(0.7, 1.8, 90, 2, [16, 0.2], [13, 0.2], [-17.9, 0.5], [-17.4, 0.8]),
       slide(1, 1.8, 90, 9, [15.4, 0.3], [12.8, 0.3], [-17.9, 0.5], [-17.4, 0.6]),
       // It lies still. Then the head comes up, and the hands go below the shoulders, one by one
-      step(4900, ground, [0, 1.8], 89, 9, [15.4, 0.3], [12.8, 0.3], [-17.9, 0.5], [-17.4, 0.6]),
-      step(5500, ground, [0, 1.8], 87, -12, [15.4, 0.3], [12.8, 0.3], [-17.9, 0.5], [-17.4, 0.6]),
-      step(6000, ground, [0, 1.8], 88, -4, [12.6, 0], [12.8, 0.3], [-17.9, 0.5], [-17.4, 0.6]),
-      step(6500, ground, [0, 1.8], 87, 2, [12, 0], [10, 0], [-17.8, 0.5], [-17.2, 0.6]),
+      step(5500, ground, [0, 1.8], 89, 9, [15.4, 0.3], [12.8, 0.3], [-17.9, 0.5], [-17.4, 0.6]),
+      step(6100, ground, [0, 1.8], 87, -12, [15.4, 0.3], [12.8, 0.3], [-17.9, 0.5], [-17.4, 0.6]),
+      step(6600, ground, [0, 1.8], 88, -4, [12.6, 0], [12.8, 0.3], [-17.9, 0.5], [-17.4, 0.6]),
+      step(7100, ground, [0, 1.8], 87, 2, [12, 0], [10, 0], [-17.8, 0.5], [-17.2, 0.6]),
       // It pushes the chest up, and pulls the knees below the body
-      step(7400, ground, [0.4, 2.8], 61, 16, [12, 0], [10, 0], [-16.8, 0.4], [-16.2, 0.6]),
-      step(8100, ground, [2.4, 7.4], 68, 20, [12, 0], [10, 0], [-7.5, 0.4], [-10.5, 0.6]),
-      step(8900, ground, [2.6, 7.7], 65, 30, [12, 0], [10, 0], [-7.5, 0.4], [-9.5, 0.6]),
+      step(8000, ground, [0.4, 2.8], 61, 16, [12, 0], [10, 0], [-16.8, 0.4], [-16.2, 0.6]),
+      step(8700, ground, [2.4, 7.4], 68, 20, [12, 0], [10, 0], [-7.5, 0.4], [-10.5, 0.6]),
+      step(9500, ground, [2.6, 7.7], 65, 30, [12, 0], [10, 0], [-7.5, 0.4], [-9.5, 0.6]),
       // The good foot steps forward, and it pushes itself up with a hand on the knee
-      step(9700, ground, [3.6, 9], 56, 18, [12.6, 0], [11.5, 0], [-7, 0.4], [8.5, 0]),
-      step(10700, ground, [5.6, 12], 42, 8, [12.4, 9.4], [11.8, 8.8], [-5.5, 0.4], [8.5, 0]),
-      step(11400, ground, [8, 14.6], 29, 6, [13.6, 10.4], [12.6, 9.8], [0.5, 0.3], [8.5, 0]),
+      step(10300, ground, [3.6, 9], 56, 18, [12.6, 0], [11.5, 0], [-7, 0.4], [8.5, 0]),
+      step(11300, ground, [5.6, 12], 42, 8, [12.4, 9.4], [11.8, 8.8], [-5.5, 0.4], [8.5, 0]),
+      step(12000, ground, [8, 14.6], 29, 6, [13.6, 10.4], [12.6, 9.8], [0.5, 0.3], [8.5, 0]),
       // For a moment it almost stands. The leg shakes, and gives way
-      step(11750, ground, [8.8, 14.2], 32, 12, [14, 10], [12.8, 9.6], [2, 0], [8.5, 0]),
-      step(11970, ground, [9.6, 12], 41, -4, [20, 9], [18, 9], [2, 0.2], [8.5, 0]),
-      step(12180, ground, [12, 8], 60, -12, [26, 2.5], [23.5, 3.5], [2, 0.5], [7, 0.4]),
-      step(12330, ground, [14.6, 4.4], 80, -4, [30, 0], [26.5, 0], [0.6, 1], [3, 1.6]),
-      step(12470, ground, [16.4, 2], 93, 10, [32, 0.3], [29, 0.2], [-0.6, 1.8], [1.8, 3.6]),
-      step(12700, ground, [17, 1.8], 89, 6, [32.4, 0.4], [30, 0.3], [-0.8, 0.5], [-0.2, 0.8]),
-      step(13500, ground, [17, 1.8], 89, 10, [32.4, 0.4], [30, 0.3], [-0.9, 0.5], [-0.3, 0.6]),
+      step(12350, ground, [8.8, 14.2], 32, 12, [14, 10], [12.8, 9.6], [2, 0], [8.5, 0]),
+      step(12570, ground, [9.6, 12], 41, -4, [20, 9], [18, 9], [2, 0.2], [8.5, 0]),
+      step(12780, ground, [12, 8], 60, -12, [26, 2.5], [23.5, 3.5], [2, 0.5], [7, 0.4]),
+      step(12930, ground, [14.6, 4.4], 80, -4, [30, 0], [26.5, 0], [0.6, 1], [3, 1.6]),
+      step(13070, ground, [16.4, 2], 93, 10, [32, 0.3], [29, 0.2], [-0.6, 1.8], [1.8, 3.6]),
+      step(13300, ground, [17, 1.8], 89, 6, [32.4, 0.4], [30, 0.3], [-0.8, 0.5], [-0.2, 0.8]),
+      step(14100, ground, [17, 1.8], 89, 10, [32.4, 0.4], [30, 0.3], [-0.9, 0.5], [-0.3, 0.6]),
       // It pushes once more, but there is no strength left. It looks up at the pillar
-      step(13950, ground, [17, 2], 77, 2, [31.2, 0.2], [29, 0], [-0.9, 0.5], [-0.3, 0.6]),
-      step(14250, ground, [17, 1.8], 89, 10, [31.2, 0.3], [29.6, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
-      step(14700, ground, [17, 1.8], 89, 10, [31.2, 0.3], [29.6, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
-      step(15400, ground, [17, 1.9], 83, -24, [31.6, 0.3], [30, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
-      ...crawl(16300),
+      step(14550, ground, [17, 2], 77, 2, [31.2, 0.2], [29, 0], [-0.9, 0.5], [-0.3, 0.6]),
+      step(14850, ground, [17, 1.8], 89, 10, [31.2, 0.3], [29.6, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
+      step(15300, ground, [17, 1.8], 89, 10, [31.2, 0.3], [29.6, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
+      step(16000, ground, [17, 1.9], 83, -24, [31.6, 0.3], [30, 0.1], [-0.9, 0.5], [-0.3, 0.6]),
+      ...crawl(16900),
     ];
   };
 
