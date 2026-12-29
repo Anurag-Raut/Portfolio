@@ -21,6 +21,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
 <!--
   Boot sequence on an old tube monitor: the system screen comes up in blocks, with one picture tear,
   and a dark moment that lifts in coarse steps to show the page. It takes two seconds.
+  After the promise in the footer, someone types "Wake up" on the dark screen first.
   Hidden unless the script below runs, so the page never depends on JavaScript.
 -->
 <div id="boot" aria-hidden="true" data-nosnippet data-length={length} style={`--start: ${start}ms; --glitch: ${times.glitch}ms`}>
@@ -56,6 +57,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
     <p class="strip strip-system">BETRIEBSSYSTEM</p>
     <p class="strip strip-name">RTRP</p>
 
+    <p class="wake-up" hidden></p>
     <div class="glass"></div>
   </div>
 </div>
@@ -67,10 +69,13 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   (() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const boot = document.getElementById('boot');
+    const line = boot.querySelector('.wake-up');
+    const letters = [['W', 700], ['a', 870], ['k', 1040], ['e', 1180], [' ', 1480], ['u', 1650], ['p', 1810]]; // Each with its time in ms
+    const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
     const events = ['pointerdown', 'keydown', 'wheel', 'touchmove'];
 
     // The animations wait up to 600 ms for the pixel font, so the kanji do not change shape halfway.
-    const play = () => {
+    const play = async (wakes = false) => {
       if (boot.classList.contains('on')) return;
       let closed = false;
       const close = () => {
@@ -81,18 +86,30 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
         setTimeout(() => boot.classList.remove('on', 'play', 'off'), 500);
         dispatchEvent(new Event('boot-close'));
       };
+      line.textContent = '';
+      line.hidden = !wakes;
       boot.classList.add('on');
       events.forEach((name) => addEventListener(name, close, { passive: true }));
       const font = document.fonts.load('16px DotGothic16', '退役複製体').catch(() => {});
-      Promise.race([font, new Promise((resolve) => setTimeout(resolve, 600))]).then(() => {
+      await Promise.race([font, wait(600)]);
+      if (wakes) {
+        for (const [letter, time] of letters) setTimeout(() => {
+          if (closed) return;
+          line.textContent += letter;
+          dispatchEvent(new CustomEvent('note-type', { detail: [0] })); // The sound of one key
+        }, time);
+        await wait(3000);
         if (closed) return;
-        boot.classList.add('play');
-        boot.dataset.began = performance.now();
-        dispatchEvent(new Event('boot-play'));
-        setTimeout(close, Number(boot.dataset.length));
-      });
+        line.hidden = true;
+        await wait(300);
+      }
+      if (closed) return;
+      boot.classList.add('play');
+      boot.dataset.began = performance.now();
+      dispatchEvent(new Event('boot-play'));
+      setTimeout(close, Number(boot.dataset.length));
     };
-    addEventListener('replay-boot', play);
+    addEventListener('replay-boot', () => play());
 
     // The promise in the footer links to #reboot, from any page. It starts everything again,
     // and the desert forgets the figure that failed.
@@ -102,7 +119,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
       try { localStorage.removeItem('traveler'); } catch { /* No storage: there is nothing to forget */ }
       scrollTo({ top: 0, behavior: 'instant' });
       dispatchEvent(new Event('reboot'));
-      play();
+      play(true);
       return true;
     };
     addEventListener('hashchange', reboot);
@@ -136,6 +153,9 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
     /* Colour fringes: the red and blue beams do not quite meet */
     text-shadow: 0.05em 0 0 rgb(255 46 46 / 0.55), -0.05em 0 0 rgb(11 173 224 / 0.35), 0 0 0.35em rgb(255 255 255 / 0.35);
   }
+
+  .wake-up { @apply absolute left-[calc(50%-2.1em)] top-1/2 -translate-y-1/2 whitespace-pre; font-size: 2.6em; }
+  .wake-up::after { content: ''; @apply ml-[0.15em] inline-block h-[0.9em] w-[0.5em] bg-accent align-[-0.1em]; animation: blink 900ms steps(1) infinite; }
 
   .picture { @apply absolute left-[11%] top-[23%]; animation: slip 110ms steps(1) var(--glitch); }
   .picture b { @apply font-normal text-accent; }
@@ -180,6 +200,7 @@ const crosses = [40, 57, 74].flatMap((x) => [44, 69].map((y) => ({ x, y })));
   }
 
   @keyframes lift { from { opacity: 1; } 25% { opacity: 1; animation-timing-function: steps(7); } to { opacity: 0; } }
+  @keyframes blink { 50% { opacity: 0; } }
   @keyframes strike { from { transform: scaleX(0); } }
   @keyframes dim { to { color: rgb(255 46 46 / 0.5); } }
   @keyframes show { from { opacity: 0; } }

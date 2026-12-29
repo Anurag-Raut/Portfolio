@@ -258,7 +258,7 @@ const player = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&contr
     if (!waiting) playSong(); // A blocked player would not start by itself later
   });
 
-  // The calendar sends the times, in ms, of the letters that it types. No times means that its note is gone.
+  // The calendar and the boot screen send the times, in ms, of the letters that they type. No times means that its note is gone.
   addEventListener('note-type', (event) => {
     noteSounds?.disconnect();
     if (context?.state !== 'running') return;
