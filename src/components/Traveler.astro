@@ -47,7 +47,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   const FALL = -175; // Where the foot catches: on the top of the hill, so that the figure staggers over the edge of the long slope
   type Point = [number, number];
   type Pose = { hip: Point; torso: number; head: number; nearHand: Point; farHand: Point; nearFoot: Point; farFoot: Point };
-  type Step = Pose & { at: number; facing: 1 | -1; hits?: boolean }; // `hits`: it arrives at full speed, and stops dead
+  type Step = Pose & { at: number; facing: 1 | -1; hits?: boolean; snapped?: boolean }; // `hits`: it arrives at full speed, and stops dead. `snapped`: the hurt knee bends the wrong way
 
   const mix = (a: number, b: number, t: number) => a + (b - a) * t;
   const smooth = (t: number) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, t)))) / 2;
@@ -62,7 +62,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   /** The speed at a point, from the speeds before and after it. With it, a curve never swings past a point. */
   const through = (before: number, after: number) => before * after > 0 ? (2 * before * after) / (before + after) : 0;
 
-  // On the second visit the figure is brave: it walks faster, and it reaches the gate.
+  // On the second visit the figure is brave: it is hurt too, but it walks a little faster, and it reaches the gate.
   let brave = false;
 
   /** A fixed "random" number from 0 to 1, so that each stride is different but the walk is the same every time. */
@@ -75,8 +75,8 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   const stance = (index: number, x: number) => {
     const tired = brave ? 0 : Math.max(0, 1 - index / 16);
     return {
-      x, back: brave ? 6 + 2 * vary(index, 1) : 3.5 + 3.5 * vary(index, 1), lean: (brave ? 3 : 5) + 6 * tired + 4 * vary(index, 2),
-      head: (brave ? -2 : 3) + 6 * tired + 8 * vary(index, 3), holds: vary(index >> 2, 4) < (brave ? 0.2 : 0.4 + 0.4 * tired) ? 1 : 0,
+      x, back: brave ? 6 + 2 * vary(index, 1) : 3.5 + 3.5 * vary(index, 1), lean: (brave ? 4.5 : 5) + 6 * tired + 4 * vary(index, 2),
+      head: (brave ? -2 : 3) + 6 * tired + 8 * vary(index, 3), holds: vary(index >> 2, 4) < (brave ? 0.4 : 0.4 + 0.4 * tired) ? 1 : 0,
     };
   };
 
@@ -95,7 +95,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     for (let index = 0, at = 0, to = stance(0, stop); to.x > start; index++) {
       const moment = moments[0] && to.x <= moments[0][0] ? moments.shift()![1] : 'limp';
       const kind = brave ? moment : special[index % 17] ?? 'limp';
-      let length = { limp: (brave ? 20 : 14) + 5 * vary(index, 5), stumble: 17, look: 14, bow: 0, stand: 0 }[kind];
+      let length = { limp: (brave ? 16 : 14) + 5 * vary(index, 5), stumble: 17, look: 14, bow: 0, stand: 0 }[kind];
       // It climbs the gate with short steps.
       const climbs = brave && end + to.x > gate.path[0][0] && end + to.x < gate.path[4][0] + 20;
       if (climbs) length = Math.min(length, 13 + 3 * vary(index, 5));
@@ -103,7 +103,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
       if (groundAt(end + to.x) - groundAt(end + to.x - length) > 2.5) length = Math.min(length, 12 + 3 * vary(index, 5));
       // The step before it stands still ends exactly at that place.
       if (moments[0]?.[1] === 'stand' || moments[0]?.[1] === 'bow') length = Math.min(length, to.x - moments[0][0]);
-      const time = { limp: (brave ? 1150 : 1450) + (brave ? 200 : 400) * vary(index, 6) + (brave ? 0 : 40 * Math.max(0, 8 - index)), stumble: 1600, look: 2300, bow: 4200, stand: 3600 }[kind];
+      const time = { limp: (brave ? 1350 : 1450) + (brave ? 300 : 400) * vary(index, 6) + (brave ? 0 : 40 * Math.max(0, 8 - index)), stumble: 1600, look: 2300, bow: 4200, stand: 3600 }[kind];
       const from = stance(index + 1, to.x - length);
       if (climbs) from.back = 3;
       if (!length) from.back = to.back = 0; // It stands still with both feet close
@@ -147,10 +147,10 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     // The hip is as high as both legs allow, so it is low when the feet are apart. It sinks a little when the hurt leg carries the body.
     const straight = ([foot, height]: Point) => Math.sqrt(17.87 ** 2 - (foot - x) ** 2) + height + groundAt(end + x) - groundAt(end + foot);
     const [a, b] = [straight(near) + 0.4 * lift(hurt), straight(far)];
-    const y = (a + b - Math.hypot(a - b, 0.6)) / 2 - (brave ? 0.2 : 0.5) * moving * bell(good) - 1.2 * stumble;
+    const y = (a + b - Math.hypot(a - b, 0.6)) / 2 - (brave ? 0.4 : 0.5) * moving * bell(good) - 1.2 * stumble;
 
     // The body falls forward onto the hurt leg a moment later, and leans into a climb. The head stays almost still.
-    const sway = (brave ? 2 : 5) * moving * bell(phase / (turn + 0.2));
+    const sway = (brave ? 4 : 5) * moving * bell(phase / (turn + 0.2));
     const climb = 0.5 * (groundAt(end + x - 8) - groundAt(end + x + 8));
     const lean = mix(from.lean, to.lean, smooth(phase)) + sway + climb + 15 * stumble - 4 * look;
     const [sin, cos] = [Math.sin((lean * Math.PI) / 180), Math.cos((lean * Math.PI) / 180)];
@@ -216,8 +216,8 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
   };
 
   /**
-   * The fall on the hill. A foot catches, and the figure staggers down the slope and almost finds its balance.
-   * Then the hurt leg gives way, and the body is face down in the sand. Nothing stops it there: the speed of the fall carries it down the slope, until the sand has slowed it down.
+   * The fall on the hill. A foot catches, and the figure doubles over and drags itself half upright again.
+   * Then the hurt knee breaks backwards under its weight, and the face hits the sand before the hands can. Nothing stops it there: the speed of the fall carries it down the slope, until the sand has slowed it down.
    * It lies still, gets up almost to its feet, falls again, and then drags itself to the pillar.
    */
   const fall = (stop: number): Step[] => {
@@ -231,22 +231,23 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
       step(1700 + 2900 * part, mix(stop + 53, ground, 1 - (1 - part) ** 2), [0, height], ...pose);
     return [
       { at: 0, facing: 1, ...walkPose(0) },
-      // The good foot swings forward and catches in the sand. The body goes on without it, and the arms fly up
-      step(170, stop, [5.5, 17], 13, 0, [10, 12.5], [4, 11], [4, 0], [0.5, 0.5]),
-      step(270, stop, [9, 16.4], 28, -16, [21.5, 20], [17, 15], [4, 0], [1.2, 0.3]),
-      // The foot comes free, and a long, quick step catches the body
-      step(420, stop, [14.5, 15.4], 38, -22, [30, 27], [10, 20], [5, 0.8], [12, 3.6]),
-      step(560, stop, [20, 14.4], 41, -20, [35, 22], [16, 20], [9, 1.6], [25, 0]),
-      // It throws its chest back, with the arms out. For a moment it stands
-      step(760, stop, [25.5, 16], 15, 2, [18, 24], [37, 27], [18, 1.4], [25, 0]),
-      step(960, stop, [28.8, 16.8], 3, 10, [19, 29], [40, 27], [30, 1.6], [25, 0]),
-      // The hurt leg has to take the next step, and it folds
-      step(1120, stop, [32.8, 15.8], 11, 2, [26, 33], [43, 24], [37, 0], [25.2, 0]),
-      step(1280, stop, [37.6, 13], 28, -14, [50, 22], [48, 18], [37, 0], [26.5, 0.8]),
-      step(1430, stop, [42.6, 8.8], 50, -20, [59, 12.5], [56.5, 11], [37.2, 0.2], [29, 1.4]),
-      // The hands hit the sand but cannot hold the body. The chest hits it, and the legs swing up
-      step(1540, stop, [46.6, 5.6], 70, -18, [63, 1], [60.5, 0.8], [37, 0.6], [31, 1.4]),
-      step(1620, stop, [49.4, 3.6], 84, -8, [64.8, 0], [62.4, 0], [36, 1], [33.4, 2.2]),
+      // The good foot catches in the sand, and the body is thrown over it. One hand stays on the ribs
+      step(150, stop, [5.5, 16.8], 15, 2, [9.5, 18.5], [6, 10], [4, 0], [0.5, 0.4]),
+      step(250, stop, [9, 15.6], 36, -24, [13.5, 17], [9, 9.5], [4, 0], [1.4, 0.2]),
+      // The foot stamps down just in time. The knee almost folds, and the head is thrown down
+      step(370, stop, [13.6, 12.8], 56, -18, [18.5, 13], [16, 8], [4.6, 0.6], [18, 0]),
+      step(480, stop, [17, 10.6], 66, 22, [22.5, 10.5], [23, 7.5], [6, 0.6], [18, 0]),
+      // It heaves itself half up with a hand on the knee, and drags the hurt leg forward
+      step(700, stop, [20.6, 13.4], 42, 12, [25, 15.5], [22.4, 9], [15, 0.4], [18, 0]),
+      step(860, stop, [23.4, 14.6], 34, 4, [28, 17], [25, 9.5], [29, 0.4], [18, 0]),
+      // All the weight comes on the hurt leg, and the knee breaks backwards
+      step(970, stop, [26, 15.2], 30, 0, [31, 17.5], [30, 10], [33, 0], [18.4, 0]),
+      { ...step(1050, stop, [29.4, 12.6], 44, -30, [36, 13.5], [36, 8], [33.4, 0], [19.6, 0.6]), snapped: true },
+      { ...step(1160, stop, [33, 8.4], 66, -26, [41, 8.5], [45, 5], [33.4, 0], [22, 1]), snapped: true },
+      // The hands come too late. The face hits the sand, and the legs are thrown up behind it
+      { ...step(1290, stop, [38, 4.6], 98, -16, [47, 1.5], [52, 0.4], [30, 1.2], [24.6, 1.8], true), snapped: true },
+      { ...step(1400, stop, [41.6, 6.6], 108, -44, [49, 0.6], [54, 0.3], [30.5, 10], [27, 13]), snapped: true },
+      { ...step(1540, stop, [46.6, 4.4], 101, -30, [57, 0.2], [60, 0.2], [29.1, 5.5], [31, 9]), snapped: true },
       slide(0, 2.5, 93, 10, [15.5, 0.2], [13, 0.2], [-16.5, 2.4], [-15.2, 4.6]),
       slide(0.04, 1.9, 91, 2, [16.5, 0.3], [13, 0.2], [-16.6, 3], [-15.2, 6]),
       // The head comes up again, the legs drop, and the hands dig in to slow it down
@@ -294,7 +295,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
    * The movement flows through the steps on smooth curves, but a value never swings past a step. So a hand that
    * stays in one place does not slip.
    */
-  const poseAt = (time: number): Pose & { facing: number } => {
+  const poseAt = (time: number): Pose & { facing: number; snapped?: boolean } => {
     if (time < 0) return { facing: 1, ...walkPose(time) };
     const next = steps.findIndex(({ at }) => at > time);
     if (next < 0) return steps[steps.length - 1];
@@ -311,7 +312,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
     };
     const point = (key: 'hip' | 'nearHand' | 'farHand' | 'nearFoot' | 'farFoot'): Point => [flow((pose) => pose[key][0]), flow((pose) => pose[key][1])];
     return {
-      facing: to.facing, torso: flow((pose) => pose.torso), head: flow((pose) => pose.head), hip: point('hip'),
+      facing: to.facing, snapped: to.snapped, torso: flow((pose) => pose.torso), head: flow((pose) => pose.head), hip: point('hip'),
       nearHand: point('nearHand'), farHand: point('farHand'), nearFoot: point('nearFoot'), farFoot: point('farFoot'),
     };
   };
@@ -358,7 +359,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
    * Draws one pose. The hands and feet are fixed places on the sand, and each limb bends to reach its place.
    * Everything is worked out as if the body faces right, and then mirrored when it faces left.
    */
-  const draw = ({ facing, hip, torso, head, ...ends }: ReturnType<typeof poseAt>) => {
+  const draw = ({ facing, snapped, hip, torso, head, ...ends }: ReturnType<typeof poseAt>) => {
     const local = ([x, height]: Point): Point => [(x - hip[0]) * facing, groundAt(end + x) - height];
     const hipY = local(hip)[1];
     const lean = torso * facing;
@@ -376,7 +377,7 @@ const shin = 'M-1.1-9.5C-.7-10.4 1-10.4 1.3-9.3 1.3-7 .9-4 .6-2.2L.7 0-.5 0-.5-2
       return [Math.atan2(-dx, dy) / radians - bend * corner(upper, lower), bend * (corner(upper, lower) + corner(lower, upper))];
     };
     for (const side of ['near', 'far'] as const) {
-      const [thigh, shin] = reach([0, hipY], local(ends[`${side}Foot`]), 8.6, 9.4, 1);
+      const [thigh, shin] = reach([0, hipY], local(ends[`${side}Foot`]), 8.6, 9.4, snapped && side === 'near' ? -1 : 1);
       rotate(`.thigh.${side}`, thigh);
       rotate(`.shin.${side}`, shin);
       const [upper, fore] = reach(shoulder, local(ends[`${side}Hand`]), 5.4, 6.8, -1);
