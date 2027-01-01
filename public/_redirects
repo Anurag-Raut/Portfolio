@@ -1,2 +1,22 @@
+# Removed project pages
+/projects/acos /blog/building-acos-running-android-apps-without-a-vm/ 301
+/projects/acos/ /blog/building-acos-running-android-apps-without-a-vm/ 301
+/projects/andb /blog/building-andb-a-sql-database-from-scratch/ 301
+/projects/andb/ /blog/building-andb-a-sql-database-from-scratch/ 301
+/projects/better-redis /blog/building-better-redis-a-multithreaded-key-value-store-in-cpp/ 301
+/projects/better-redis/ /blog/building-better-redis-a-multithreaded-key-value-store-in-cpp/ 301
+/projects/gaten /blog/building-gaten-offline-japanese-screen-reader/ 301
+/projects/gaten/ /blog/building-gaten-offline-japanese-screen-reader/ 301
+/projects/gojs /projects/ 301
+/projects/gojs/ /projects/ 301
+/projects/interfiles /projects/ 301
+/projects/interfiles/ /projects/ 301
+/projects/smtp-server-client /projects/ 301
+/projects/smtp-server-client/ /projects/ 301
+/projects/streamvault /projects/ 301
+/projects/streamvault/ /projects/ 301
+/projects/tori /blog/building-tori-account-switcher-for-ai-clis/ 301
+/projects/tori/ /blog/building-tori-account-switcher-for-ai-clis/ 301
+
 # Redirect 404s to the 404 page
 /*    /404.html    404

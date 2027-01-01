@@ -2,7 +2,7 @@ export const siteConfig = {
   name: 'Anurag Raut',
   title: 'Anurag Raut | Software Engineer',
   description:
-    'Software engineer in Mumbai building full-stack products with React, React Native, and Node.js, plus low-level systems in C++ and Go.',
+    'Software engineer in Mumbai building production AI agents with LangGraph and TypeScript, plus agent runtimes and systems in Rust, Go, and C++.',
   url: 'https://www.anuragroute.com',
   email: 'anurag.raut.86@gmail.com',
   phone: '+91 9561401105',
